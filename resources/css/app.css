@@ -1,0 +1,76 @@
+/*
+ * فونت Vazirmatn به‌صورت لوکال (بدون CDN).
+ * فایل variable را با همین نام در resources/fonts/vazirmatn/ قرار دهید (راهنما: README همان پوشه).
+ */
+@font-face {
+    font-family: 'Vazirmatn';
+    src: url('../fonts/vazirmatn/Vazirmatn-variable.woff2') format('woff2');
+    font-weight: 100 900;
+    font-style: normal;
+    font-display: swap;
+}
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+    html {
+        @apply font-sans;
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+        @apply bg-gray-50 text-gray-800 antialiased;
+    }
+
+    [x-cloak] {
+        display: none !important;
+    }
+
+    ::selection {
+        @apply bg-indigo-100;
+    }
+}
+
+@layer components {
+    .input {
+        @apply block w-full rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-sm text-gray-800
+               placeholder:text-gray-400 transition
+               focus:border-indigo-400 focus:outline-none focus:ring-4 focus:ring-indigo-100
+               disabled:bg-gray-50 disabled:text-gray-400;
+    }
+
+    .input-error {
+        @apply border-red-300 focus:border-red-400 focus:ring-red-100;
+    }
+
+    /* برای نام کاربری، شماره‌ی تلفن و … که باید چپ‌به‌راست تایپ شوند */
+    .input-ltr {
+        direction: ltr;
+        text-align: left;
+    }
+
+    .label {
+        @apply mb-1.5 block text-sm font-medium text-gray-700;
+    }
+
+    .th {
+        @apply whitespace-nowrap px-4 py-3 text-start font-medium;
+    }
+
+    .td {
+        @apply whitespace-nowrap px-4 py-3;
+    }
+
+    /* Skeleton با شیمر */
+    .skeleton {
+        @apply relative overflow-hidden rounded-lg bg-gray-100;
+    }
+
+    .skeleton::after {
+        content: '';
+        @apply absolute inset-0 animate-shimmer bg-gradient-to-l from-transparent via-white/70 to-transparent;
+        transform: translateX(100%);
+    }
+}
