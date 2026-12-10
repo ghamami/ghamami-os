@@ -5,78 +5,221 @@ namespace App\Support;
 use App\Models\User;
 
 /**
- * تنها منبع منوی سایدبار و پالت جستجوی سراسری (Ctrl+K).
- * هر آیتم: route, label (کلید lang), icon, match (الگوی routeIs)
+ * تنها منبع منوی سایدبار (آکاردئونیِ پیش‌فرض‌بسته با احترام به دسترسی رول‌ها)
+ * و پالت جستجوی سراسری (Ctrl+K).
  */
 final class Navigation
 {
-    /** @return array<int, array{title: string|null, items: array<int, array<string, mixed>>}> */
+    /** @return array<int, array<string, mixed>> */
     public static function groupsFor(User $user): array
     {
-        $groups = $user->isAdmin() ? self::admin() : self::agent();
+        // هر کسی که پرمیژن کارشناس دارد منوی کارشناس را میبیند؛
+        // اگر پرمیژن ادمین هم داشت، منوی ادمین ALSO اضافه میشود (نه جایگزین آن).
+        $structures = [];
 
-        return array_map(function (array $group) {
-            return [
-                'title' => isset($group['title']) ? __($group['title']) : null,
-                'items' => array_map(fn (array $item) => [
-                    'label' => __($item['label']),
-                    'icon' => $item['icon'],
-                    'url' => route($item['route']),
-                    'active' => request()->routeIs($item['match'] ?? $item['route']),
-                ], $group['items']),
-            ];
-        }, $groups);
+        if ($user->isAdmin()) {
+            $structures[] = self::adminStructure();
+        } else {
+            $structures[] = self::agentStructure();
+
+            if (self::userHasAnyAdminPermission($user)) {
+                $structures[] = self::adminStructure();
+            }
+        }
+
+        $raw = array_merge(...$structures);
+
+        return self::hydrate($raw, $user);
     }
 
     /** لیست تخت برای پالت جستجو */
     public static function paletteFor(User $user): array
     {
-        return collect(self::groupsFor($user))
-            ->flatMap(fn ($g) => $g['items'])
-            ->map(fn ($i) => [
-                'label' => $i['label'],
-                'url' => $i['url'],
-                'icon' => $i['icon'],
-                'keywords' => Fa::normalize($i['label']),
-            ])
-            ->values()
-            ->all();
+        $items = [];
+        $walk = function (array $nodes) use (&$walk, &$items, $user): void {
+            foreach ($nodes as $node) {
+                if (isset($node['permission']) && ! $user->hasPermission($node['permission'])) {
+                    continue;
+                }
+                if (isset($node['route'])) {
+                    $label = __($node['label']);
+                    $items[] = [
+                        'label' => $label,
+                        'url' => route($node['route']),
+                        'icon' => $node['icon'],
+                        'keywords' => Fa::normalize($label),
+                    ];
+                }
+                if (! empty($node['children'])) {
+                    $walk($node['children']);
+                }
+            }
+        };
+
+        if ($user->isAdmin()) {
+            $walk(self::adminStructure());
+        } else {
+            $walk(self::agentStructure());
+
+            if (self::userHasAnyAdminPermission($user)) {
+                $walk(self::adminStructure());
+            }
+        }
+
+        return $items;
     }
 
-    private static function agent(): array
+    /** @param array<int, array<string, mixed>> $nodes */
+    private static function hydrate(array $nodes, User $user): array
+    {
+        $hydrated = [];
+
+        foreach ($nodes as $node) {
+            if (isset($node['permission']) && ! $user->hasPermission($node['permission'])) {
+                continue;
+            }
+
+            if (isset($node['route'])) {
+                $hydrated[] = [
+                    'type' => 'item',
+                    'label' => __($node['label']),
+                    'icon' => $node['icon'],
+                    'url' => route($node['route']),
+                    'active' => request()->routeIs($node['match'] ?? $node['route']),
+                ];
+                continue;
+            }
+
+            $children = self::hydrate($node['children'] ?? [], $user);
+            if ($children === []) {
+                continue;
+            }
+
+            $hasActive = self::branchHasActive($children);
+
+            $hydrated[] = [
+                'type' => 'accordion',
+                'key' => $node['key'] ?? md5((string) ($node['label'] ?? '')),
+                'label' => __($node['label']),
+                'icon' => $node['icon'] ?? 'folder',
+                'open_default' => $hasActive,
+                'has_active' => $hasActive,
+                'children' => $children,
+            ];
+        }
+
+        return $hydrated;
+    }
+
+    /** @param array<int, array<string, mixed>> $children */
+    private static function branchHasActive(array $children): bool
+    {
+        foreach ($children as $child) {
+            if (($child['type'] ?? '') === 'item' && ! empty($child['active'])) {
+                return true;
+            }
+            if (($child['type'] ?? '') === 'accordion' && ! empty($child['has_active'])) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static function userHasAnyAdminPermission(User $user): bool
+    {
+        $checks = [
+            'admin.dashboard.view',
+            'customers.view_all',
+            'customers.assign',
+            'distribution.manage',
+            'imports.run',
+            'followups.view_all',
+            'issues.manage',
+            'surveys.manage',
+            'reports.view',
+            'users.manage',
+            'roles.manage',
+            'statuses.manage',
+            'templates.manage',
+            'settings.manage',
+            'messages.logs_all',
+            'logs.activities',
+        ];
+        foreach ($checks as $p) {
+            if ($user->hasPermission($p)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static function agentStructure(): array
     {
         return [
-            ['title' => null, 'items' => [
-                ['route' => 'agent.dashboard', 'label' => 'ui.nav.dashboard', 'icon' => 'home'],
-                ['route' => 'agent.customers', 'label' => 'ui.nav.my_customers', 'icon' => 'users', 'match' => 'agent.customers*'],
-                ['route' => 'agent.pool', 'label' => 'ui.nav.pool', 'icon' => 'inbox', 'match' => 'agent.pool*'],
-                ['route' => 'agent.followups', 'label' => 'ui.nav.followups', 'icon' => 'calendar'],
-                ['route' => 'agent.bulk', 'label' => 'ui.nav.bulk_send', 'icon' => 'send'],
-                ['route' => 'agent.leaderboard', 'label' => 'ui.nav.leaderboard', 'icon' => 'trophy'],
-            ]],
+            [
+                'route' => 'agent.dashboard',
+                'label' => 'ui.nav.dashboard',
+                'icon' => 'home',
+            ],
+            [
+                'label' => 'ui.nav.customer_management_agent',
+                'icon' => 'users',
+                'children' => [
+                    ['route' => 'agent.customers', 'label' => 'ui.nav.my_customers', 'icon' => 'users', 'match' => 'agent.customers*', 'permission' => 'customers.view_own'],
+                    ['route' => 'agent.pool', 'label' => 'ui.nav.pool', 'icon' => 'inbox', 'match' => 'agent.pool*', 'permission' => 'pool.claim'],
+                    ['route' => 'agent.followups', 'label' => 'ui.nav.followups', 'icon' => 'calendar', 'match' => 'agent.followups*', 'permission' => 'followups.view'],
+                    ['route' => 'agent.bulk', 'label' => 'ui.nav.bulk_send', 'icon' => 'send', 'permission' => 'messages.send'],
+                    ['route' => 'agent.messages.logs', 'label' => 'ui.nav.my_message_logs', 'icon' => 'chat', 'match' => 'agent.messages*', 'permission' => 'messages.logs_own'],
+                    ['route' => 'agent.surveys', 'label' => 'ui.nav.surveys', 'icon' => 'clipboard', 'match' => 'agent.surveys*', 'permission' => 'surveys.participate'],
+                    ['route' => 'agent.issues', 'label' => 'ui.nav.site_issue_report', 'icon' => 'exclamation', 'match' => 'agent.issues*', 'permission' => 'issues.report'],
+                    ['route' => 'agent.leaderboard', 'label' => 'ui.nav.leaderboard', 'icon' => 'trophy', 'permission' => 'reports.view'],
+                ],
+            ],
         ];
     }
 
-    private static function admin(): array
+    private static function adminStructure(): array
     {
         return [
-            ['title' => null, 'items' => [
-                ['route' => 'admin.dashboard', 'label' => 'ui.nav.dashboard', 'icon' => 'home'],
-                ['route' => 'admin.customers', 'label' => 'ui.nav.all_customers', 'icon' => 'users', 'match' => 'admin.customers*'],
-                ['route' => 'admin.distribution', 'label' => 'ui.nav.distribution', 'icon' => 'shuffle'],
-                ['route' => 'admin.imports', 'label' => 'ui.nav.imports', 'icon' => 'upload', 'match' => 'admin.imports*'],
-                ['route' => 'admin.reports', 'label' => 'ui.nav.reports', 'icon' => 'chart', 'match' => 'admin.reports*'],
-            ]],
-            ['title' => 'ui.nav.group_manage', 'items' => [
-                ['route' => 'admin.users', 'label' => 'ui.nav.users', 'icon' => 'user-cog', 'match' => 'admin.users*'],
-                ['route' => 'admin.statuses', 'label' => 'ui.nav.statuses', 'icon' => 'tag', 'match' => 'admin.statuses*'],
-                ['route' => 'admin.templates', 'label' => 'ui.nav.templates', 'icon' => 'chat', 'match' => 'admin.templates*'],
-                ['route' => 'admin.settings', 'label' => 'ui.nav.settings', 'icon' => 'cog'],
-            ]],
-            ['title' => 'ui.nav.group_logs', 'items' => [
-                ['route' => 'admin.logs.messages', 'label' => 'ui.nav.message_logs', 'icon' => 'document'],
-                ['route' => 'admin.logs.activities', 'label' => 'ui.nav.activity_logs', 'icon' => 'clipboard'],
-            ]],
+            [
+                'label' => 'ui.nav.customer_management_admin',
+                'icon' => 'users',
+                'children' => [
+                    [
+                        'label' => 'ui.nav.group_tools',
+                        'icon' => 'cog',
+                        'children' => [
+                            ['route' => 'admin.distribution', 'label' => 'ui.nav.distribution', 'icon' => 'shuffle', 'permission' => 'distribution.manage'],
+                            ['route' => 'admin.imports', 'label' => 'ui.nav.imports', 'icon' => 'upload', 'match' => 'admin.imports*', 'permission' => 'imports.run'],
+                            ['route' => 'admin.followups', 'label' => 'ui.nav.followup_calendar', 'icon' => 'calendar', 'match' => 'admin.followups*', 'permission' => 'followups.view_all'],
+                            ['route' => 'admin.reports', 'label' => 'ui.nav.reports', 'icon' => 'chart', 'match' => 'admin.reports*', 'permission' => 'reports.view'],
+                        ],
+                    ],
+                    [
+                        'label' => 'ui.nav.group_manage',
+                        'icon' => 'user-cog',
+                        'children' => [
+                            ['route' => 'admin.customers', 'label' => 'ui.nav.all_customers', 'icon' => 'users', 'match' => 'admin.customers*', 'permission' => 'customers.view_all'],
+                            ['route' => 'admin.issues', 'label' => 'ui.nav.site_issues', 'icon' => 'exclamation', 'match' => 'admin.issues*', 'permission' => 'issues.manage'],
+                            ['route' => 'admin.surveys', 'label' => 'ui.nav.surveys', 'icon' => 'clipboard', 'match' => 'admin.surveys*', 'permission' => 'surveys.manage'],
+                            ['route' => 'admin.users', 'label' => 'ui.nav.users', 'icon' => 'user-cog', 'match' => 'admin.users*', 'permission' => 'users.manage'],
+                            ['route' => 'admin.roles', 'label' => 'ui.nav.roles', 'icon' => 'tag', 'match' => 'admin.roles*', 'permission' => 'roles.manage'],
+                            ['route' => 'admin.statuses', 'label' => 'ui.nav.statuses', 'icon' => 'tag', 'match' => 'admin.statuses*', 'permission' => 'statuses.manage'],
+                            ['route' => 'admin.templates', 'label' => 'ui.nav.templates', 'icon' => 'chat', 'match' => 'admin.templates*', 'permission' => 'templates.manage'],
+                            ['route' => 'admin.settings', 'label' => 'ui.nav.settings', 'icon' => 'cog', 'permission' => 'settings.manage'],
+                        ],
+                    ],
+                    [
+                        'label' => 'ui.nav.group_logs',
+                        'icon' => 'clipboard',
+                        'children' => [
+                            ['route' => 'admin.logs.messages', 'label' => 'ui.nav.message_logs', 'icon' => 'document', 'permission' => 'messages.logs_all'],
+                            ['route' => 'admin.logs.activities', 'label' => 'ui.nav.activity_logs', 'icon' => 'clipboard', 'permission' => 'logs.activities'],
+                        ],
+                    ],
+                ],
+            ],
         ];
     }
 }

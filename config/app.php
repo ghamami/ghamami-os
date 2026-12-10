@@ -2,7 +2,7 @@
 
 return [
 
-    'name' => env('APP_NAME', 'پیگیر'),
+    'name' => env('APP_NAME', 'هایپر یدک'),
 
     'env' => env('APP_ENV', 'production'),
 

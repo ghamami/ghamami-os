@@ -1,0 +1,52 @@
+<?php
+
+namespace App\Http\Requests\Admin;
+
+use Illuminate\Foundation\Http\FormRequest;
+
+class UpdateSettingsRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return $this->user()?->isAdmin() ?? false;
+    }
+
+    protected function prepareForValidation(): void
+    {
+        foreach (['shop_url', 'sms_unsubscribe_suffix', 'sms_currency'] as $field) {
+            if (is_string($this->input($field))) {
+                $this->merge([$field => trim($this->input($field))]);
+            }
+        }
+    }
+
+    public function rules(): array
+    {
+        return [
+            'claim_cap' => ['required', 'integer', 'min:1', 'max:500'],
+            'claim_batch_max' => ['required', 'integer', 'min:1', 'max:200'],
+            'idle_days' => ['required', 'integer', 'min:0', 'max:365'],
+            'idle_notice_days' => ['required', 'integer', 'min:1', 'max:30'],
+            'shop_url' => ['required', 'url', 'max:200'],
+            'sms_unsubscribe_suffix' => ['nullable', 'string', 'max:30'],
+            'messaging_batch_max' => ['required', 'integer', 'min:1', 'max:1000'],
+            'sms_price_per_part' => ['nullable', 'integer', 'min:0', 'max:1000000'],
+            'sms_currency' => ['nullable', 'string', 'max:20'],
+        ];
+    }
+
+    public function attributes(): array
+    {
+        return [
+            'claim_cap' => __('settings.fields.claim_cap'),
+            'claim_batch_max' => __('settings.fields.claim_batch_max'),
+            'idle_days' => __('settings.fields.idle_days'),
+            'idle_notice_days' => __('settings.fields.idle_notice_days'),
+            'shop_url' => __('settings.fields.shop_url'),
+            'sms_unsubscribe_suffix' => __('settings.fields.sms_unsubscribe_suffix'),
+            'messaging_batch_max' => __('settings.fields.messaging_batch_max'),
+            'sms_price_per_part' => __('settings.fields.sms_price_per_part'),
+            'sms_currency' => __('settings.fields.sms_currency'),
+        ];
+    }
+}

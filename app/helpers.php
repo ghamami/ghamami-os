@@ -18,9 +18,11 @@ if (! function_exists('fa_num')) {
     }
 }
 
-if (! function_exists('jdate')) {
+// توجه: نام jdate توسط پکیج morilog/jalali رزرو شده و زودتر از این فایل
+// ثبت می‌شود (و پارامتر format ندارد). برای جلوگیری از تداخل از jdate_fa استفاده می‌کنیم.
+if (! function_exists('jdate_fa')) {
     /** تاریخ شمسی با ارقام فارسی */
-    function jdate(mixed $date, string $format = 'Y/m/d'): string
+    function jdate_fa(mixed $date, string $format = 'Y/m/d'): string
     {
         return Fa::jdate($date, $format);
     }

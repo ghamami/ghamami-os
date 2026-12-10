@@ -34,6 +34,7 @@ return [
     'required' => 'وارد کردن :attribute الزامی است.',
     'string' => ':attribute باید متن باشد.',
     'unique' => ':attribute قبلاً ثبت شده است.',
+    'url' => ':attribute باید یک نشانی اینترنتی معتبر باشد.',
 
     'custom' => [],
 

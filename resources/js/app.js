@@ -5,6 +5,24 @@ import { faDigits, enDigits, normalizeText } from './digits';
 import { api } from './api';
 import toastStore from './toast';
 import commandPalette from './components/commandPalette';
+import importWizard from './components/importWizard';
+import syncPanel from './components/syncPanel';
+import callDrawer from './components/callDrawer';
+import userForm from './components/userForm';
+import customerSelection from './components/customerSelection';
+import poolClaim from './components/poolClaim';
+import distributionPanel from './components/distributionPanel';
+import statusForm from './components/statusForm';
+import bulkMessage from './components/bulkMessage';
+import templateForm from './components/templateForm';
+import settingsForm from './components/settingsForm';
+import manualCustomer from './components/manualCustomer';
+import siteIssueReporter from './components/siteIssueReporter';
+import adminSiteIssues from './components/adminSiteIssues';
+import jalaliPicker from './components/jalaliPicker';
+import roleManager from './components/roleManager';
+import adminSurveys from './components/adminSurveys';
+import agentSurvey from './components/agentSurvey';
 
 // ── Axios ─────────────────────────────────────────────────────────
 window.axios = axios;
@@ -30,6 +48,24 @@ window.Alpine = Alpine;
 
 Alpine.store('toast', toastStore);
 Alpine.data('commandPalette', commandPalette);
+Alpine.data('importWizard', importWizard);
+Alpine.data('syncPanel', syncPanel);
+Alpine.data('callDrawer', callDrawer);
+Alpine.data('userForm', userForm);
+Alpine.data('customerSelection', customerSelection);
+Alpine.data('poolClaim', poolClaim);
+Alpine.data('distributionPanel', distributionPanel);
+Alpine.data('statusForm', statusForm);
+Alpine.data('bulkMessage', bulkMessage);
+Alpine.data('templateForm', templateForm);
+Alpine.data('settingsForm', settingsForm);
+Alpine.data('manualCustomer', manualCustomer);
+Alpine.data('siteIssueReporter', siteIssueReporter);
+Alpine.data('adminSiteIssues', adminSiteIssues);
+Alpine.data('jalaliPicker', jalaliPicker);
+Alpine.data('roleManager', roleManager);
+Alpine.data('adminSurveys', adminSurveys);
+Alpine.data('agentSurvey', agentSurvey);
 
 /**
  * x-digits روی input: ارقام فارسی/عربی را هنگام تایپ به لاتین تبدیل می‌کند

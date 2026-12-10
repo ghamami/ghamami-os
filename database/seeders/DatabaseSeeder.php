@@ -10,7 +10,8 @@ class DatabaseSeeder extends Seeder
     {
         $this->call([
             UserSeeder::class,
-            // فاز ۲: StatusSeeder, CustomerSeeder (۳۰۰ مشتری با تاریخچه)
+            StatusSeeder::class,
+            MessageTemplateSeeder::class,
         ]);
     }
 }

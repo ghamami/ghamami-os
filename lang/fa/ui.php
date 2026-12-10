@@ -2,7 +2,7 @@
 
 return [
 
-    'app_name' => 'پیگیر',
+    'app_name' => 'هایپر یدک',
     'tagline' => 'سیستم مدیریت تماس و پیگیری مشتریان',
 
     'roles' => [
@@ -12,30 +12,40 @@ return [
 
     'nav' => [
         'dashboard' => 'داشبورد',
+        'customer_management' => 'مدیریت مشتری',
+        'customer_management_agent' => 'مدیریت مشتری (کارشناس)',
+        'customer_management_admin' => 'مدیریت مشتری (مدیر)',
+        'group_tools' => 'ابزار',
+        'group_manage' => 'مدیریت',
+        'group_logs' => 'لاگ‌ها',
         'my_customers' => 'مشتریان من',
         'pool' => 'استخر مشتریان',
         'followups' => 'پیگیری‌ها',
+        'followup_calendar' => 'تقویم پیگیری‌ها',
         'bulk_send' => 'ارسال گروهی',
+        'my_message_logs' => 'لاگ پیام‌های من',
+        'surveys' => 'نظرسنجی‌ها',
+        'site_issue_report' => 'گزارش مشکل مشتری',
         'leaderboard' => 'تابلوی رقابت',
         'all_customers' => 'همه‌ی مشتریان',
         'distribution' => 'توزیع مشتریان',
         'imports' => 'ایمپورت و سینک',
         'reports' => 'گزارش کارشناسان',
         'users' => 'کاربران',
+        'roles' => 'رول‌ها و دسترسی‌ها',
         'statuses' => 'وضعیت‌ها',
         'templates' => 'قالب‌های پیام',
+        'site_issues' => 'ارجاعات ایراد سایت',
         'settings' => 'تنظیمات',
         'message_logs' => 'لاگ پیام‌ها',
         'activity_logs' => 'لاگ فعالیت‌ها',
-        'group_manage' => 'مدیریت',
-        'group_logs' => 'لاگ‌ها',
     ],
 
     'header' => [
         'search' => 'جستجو…',
         'search_placeholder' => 'جستجوی صفحه‌ها…',
         'search_empty' => 'نتیجه‌ای پیدا نشد',
-        'search_hint' => 'جستجوی مشتری (نام یا شماره) در فاز ۳ به همین پالت اضافه می‌شود.',
+        'search_hint' => 'جستجوی سریع بخش‌ها و صفحات سیستم با Ctrl+K.',
         'open_menu' => 'باز کردن منو',
         'close_menu' => 'بستن منو',
         'logout' => 'خروج از حساب',

@@ -1,0 +1,23 @@
+<?php
+
+namespace App\Services\Messaging;
+
+/** نتیجه‌ی ارسال از یک کانال. */
+final class ChannelResult
+{
+    public function __construct(
+        public readonly bool $ok,
+        public readonly string $message = '',
+        public readonly ?string $ref = null,
+    ) {}
+
+    public static function sent(?string $ref = null): self
+    {
+        return new self(true, '', $ref);
+    }
+
+    public static function failed(string $message): self
+    {
+        return new self(false, $message);
+    }
+}

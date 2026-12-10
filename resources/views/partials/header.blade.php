@@ -15,7 +15,7 @@
     </button>
 
     <div class="ms-auto flex items-center gap-3">
-        <span class="hidden text-sm text-gray-500 md:block">{{ jdate(now(), 'l j F Y') }}</span>
+        <span class="hidden text-sm text-gray-500 md:block">{{ jdate_fa(now(), 'l j F Y') }}</span>
 
         <div class="relative" x-data="{ open: false }" x-on:click.outside="open = false" x-on:keydown.escape.window="open = false">
             <button type="button" class="flex items-center gap-2 rounded-xl px-2 py-1.5 transition hover:bg-gray-100" x-on:click="open = !open" :aria-expanded="open">
