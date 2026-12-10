@@ -10,7 +10,7 @@ class ReportIndexRequest extends FormRequest
     {
         $user = $this->user();
 
-        return $user && ($user->isAdmin() || $user->hasPermission('reports.view'));
+        return $user?->isAdmin() ?? false;
     }
 
     public function rules(): array

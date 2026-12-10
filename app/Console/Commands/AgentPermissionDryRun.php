@@ -30,7 +30,7 @@ class AgentPermissionDryRun extends Command
         'agent.messages.logs' => 'messages.logs_own',
         'agent.surveys' => 'surveys.participate',
         'agent.issues' => 'issues.report',
-        'agent.leaderboard' => 'reports.view',
+        'agent.leaderboard' => 'leaderboard.view',
     ];
 
     public function handle(): int

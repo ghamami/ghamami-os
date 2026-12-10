@@ -30,10 +30,12 @@
                     <p class="mt-1 text-sm text-gray-500">{{ __('messaging.bulk.links_count', ['n' => fa($linkCount)]) }}</p>
                     <p class="mt-1 text-xs text-gray-400">{{ __('messaging.bulk.links_hint') }}</p>
                 </div>
-                <x-button x-on:click="sendLinks()" x-bind:disabled="busy || {{ $linkCount }} === 0 || {{ $anyChannel ? 'false' : 'true' }}">
-                    <x-icon name="send" class="h-4 w-4" />
-                    {{ __('messaging.bulk.links_send') }}
-                </x-button>
+                @can('messages.send')
+                    <x-button x-on:click="sendLinks()" x-bind:disabled="busy || {{ $linkCount }} === 0 || {{ $anyChannel ? 'false' : 'true' }}">
+                        <x-icon name="send" class="h-4 w-4" />
+                        {{ __('messaging.bulk.links_send') }}
+                    </x-button>
+                @endcan
             </div>
         </x-card>
 
@@ -182,10 +184,12 @@
             <p class="text-sm font-medium text-gray-800">
                 <span x-fa-text="count"></span> {{ __('messaging.bulk.selected', ['n' => '']) }}
             </p>
-            <x-button size="sm" class="ms-auto" x-on:click="send()" x-bind:disabled="busy || !templateId || {{ $anyChannel ? 'false' : 'true' }}">
-                <x-icon name="send" class="h-4 w-4" />
-                {{ __('messaging.bulk.send') }}
-            </x-button>
+            @can('messages.send')
+                <x-button size="sm" class="ms-auto" x-on:click="send()" x-bind:disabled="busy || !templateId || {{ $anyChannel ? 'false' : 'true' }}">
+                    <x-icon name="send" class="h-4 w-4" />
+                    {{ __('messaging.bulk.send') }}
+                </x-button>
+            @endcan
             <x-button size="sm" variant="ghost" x-on:click="clear()">{{ __('messaging.bulk.clear') }}</x-button>
         </div>
     </div>

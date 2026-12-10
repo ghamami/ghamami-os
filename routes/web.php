@@ -47,24 +47,48 @@ Route::middleware(['auth', 'active'])->group(function () {
     // ── کارشناس ──────────────────────────────────────────────
     Route::middleware('role:agent')->prefix('agent')->name('agent.')->group(function () {
         Route::get('dashboard', [AgentDashboardController::class, 'index'])->name('dashboard');
-        Route::get('customers', [AgentCustomerController::class, 'index'])->name('customers');
-        Route::get('customers/{customer}', [AgentCustomerController::class, 'show'])->name('customers.show');
-        Route::post('customers/{customer}/call', [CallController::class, 'store'])->name('customers.call');
-        Route::get('pool', [PoolController::class, 'index'])->name('pool');
-        Route::post('pool/claim', [PoolController::class, 'claim'])->middleware('throttle:30,1')->name('pool.claim');
-        Route::get('followups', [FollowupController::class, 'index'])->name('followups');
-        Route::post('followups/{followup}/done', [FollowupController::class, 'done'])->name('followups.done');
-        Route::post('customers/{customer}/message', [MessageController::class, 'sendOne'])->middleware('throttle:60,1')->name('customers.message');
-        Route::post('customers/{customer}/custom-sms', [MessageController::class, 'sendCustomSms'])->middleware('throttle:60,1')->name('customers.custom_sms');
-        Route::get('messages/logs', [MessageController::class, 'myLogs'])->name('messages.logs');
-        Route::get('bulk', [MessageController::class, 'bulkIndex'])->name('bulk');
-        Route::post('bulk/send', [MessageController::class, 'bulkSend'])->middleware('throttle:10,1')->name('bulk.send');
-        Route::post('bulk/links', [MessageController::class, 'bulkLinks'])->middleware('throttle:10,1')->name('bulk.links');
-        Route::get('issues', [AgentSiteIssueController::class, 'index'])->name('issues');
-        Route::post('issues', [AgentSiteIssueController::class, 'store'])->middleware('throttle:30,1')->name('issues.store');
-        Route::get('surveys', [AgentSurveyController::class, 'index'])->name('surveys');
-        Route::post('surveys/respond', [AgentSurveyController::class, 'respond'])->middleware('throttle:30,1')->name('surveys.respond');
-        Route::get('leaderboard', [LeaderboardController::class, 'index'])->name('leaderboard');
+
+        Route::middleware('permission:customers.view_own')->group(function () {
+            Route::get('customers', [AgentCustomerController::class, 'index'])->name('customers');
+            Route::get('customers/{customer}', [AgentCustomerController::class, 'show'])->name('customers.show');
+            Route::post('customers/{customer}/call', [CallController::class, 'store'])->middleware('permission:calls.record')->name('customers.call');
+            Route::post('customers/{customer}/message', [MessageController::class, 'sendOne'])->middleware('throttle:60,1')->name('customers.message');
+            Route::post('customers/{customer}/custom-sms', [MessageController::class, 'sendCustomSms'])->middleware('throttle:60,1')->name('customers.custom_sms');
+        });
+
+        Route::middleware('permission:pool.claim')->group(function () {
+            Route::get('pool', [PoolController::class, 'index'])->name('pool');
+            Route::post('pool/claim', [PoolController::class, 'claim'])->middleware('throttle:30,1')->name('pool.claim');
+        });
+
+        Route::middleware('permission:followups.view')->group(function () {
+            Route::get('followups', [FollowupController::class, 'index'])->name('followups');
+            Route::post('followups/{followup}/done', [FollowupController::class, 'done'])->name('followups.done');
+        });
+
+        Route::middleware('permission:messages.logs_own')->group(function () {
+            Route::get('messages/logs', [MessageController::class, 'myLogs'])->name('messages.logs');
+        });
+
+        Route::middleware('permission:messages.send')->group(function () {
+            Route::get('bulk', [MessageController::class, 'bulkIndex'])->name('bulk');
+            Route::post('bulk/send', [MessageController::class, 'bulkSend'])->middleware('throttle:10,1')->name('bulk.send');
+            Route::post('bulk/links', [MessageController::class, 'bulkLinks'])->middleware('throttle:10,1')->name('bulk.links');
+        });
+
+        Route::middleware('permission:issues.report')->group(function () {
+            Route::get('issues', [AgentSiteIssueController::class, 'index'])->name('issues');
+            Route::post('issues', [AgentSiteIssueController::class, 'store'])->middleware('throttle:30,1')->name('issues.store');
+        });
+
+        Route::middleware('permission:surveys.participate')->group(function () {
+            Route::get('surveys', [AgentSurveyController::class, 'index'])->name('surveys');
+            Route::post('surveys/respond', [AgentSurveyController::class, 'respond'])->middleware('throttle:30,1')->name('surveys.respond');
+        });
+
+        Route::middleware('permission:leaderboard.view')->group(function () {
+            Route::get('leaderboard', [LeaderboardController::class, 'index'])->name('leaderboard');
+        });
 
         // دسترسی ایمپورت و سینک برای کارشناسان دارای مجوز رول
         Route::middleware('permission:imports.run')->group(function () {
@@ -132,7 +156,7 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::post('roles/assign-user', [RoleController::class, 'assignUser'])->name('roles.assign_user');
         });
 
-        Route::middleware('permission:reports.view')->group(function () {
+        Route::middleware(['role:admin', 'permission:reports.view'])->group(function () {
             Route::get('reports', [ReportController::class, 'index'])->name('reports');
             Route::get('reports/export', [ReportController::class, 'export'])->name('reports.export');
         });

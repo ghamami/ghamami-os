@@ -30,7 +30,9 @@
                 </div>
                 @if ($hasFilters)
                     <div class="sm:col-span-3">
-                        <x-button :href="route('agent.messages.logs')" variant="ghost" size="sm">{{ __('messaging.logs.filters.clear') }}</x-button>
+                        @can('messages.logs_own')
+                            <x-button :href="route('agent.messages.logs')" variant="ghost" size="sm">{{ __('messaging.logs.filters.clear') }}</x-button>
+                        @endcan
                     </div>
                 @endif
             </form>

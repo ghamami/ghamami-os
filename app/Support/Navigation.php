@@ -173,7 +173,7 @@ final class Navigation
                     ['route' => 'agent.messages.logs', 'label' => 'ui.nav.my_message_logs', 'icon' => 'chat', 'match' => 'agent.messages*', 'permission' => 'messages.logs_own'],
                     ['route' => 'agent.surveys', 'label' => 'ui.nav.surveys', 'icon' => 'clipboard', 'match' => 'agent.surveys*', 'permission' => 'surveys.participate'],
                     ['route' => 'agent.issues', 'label' => 'ui.nav.site_issue_report', 'icon' => 'exclamation', 'match' => 'agent.issues*', 'permission' => 'issues.report'],
-                    ['route' => 'agent.leaderboard', 'label' => 'ui.nav.leaderboard', 'icon' => 'trophy', 'permission' => 'reports.view'],
+                    ['route' => 'agent.leaderboard', 'label' => 'ui.nav.leaderboard', 'icon' => 'trophy', 'permission' => 'leaderboard.view'],
                 ],
             ],
         ];

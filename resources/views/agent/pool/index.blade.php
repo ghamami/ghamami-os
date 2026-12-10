@@ -5,10 +5,12 @@
 @section('subheading', __('pool.pool.subtitle'))
 
 @section('actions')
-    <x-button :href="route('agent.customers')" variant="secondary">
-        <x-icon name="users" class="h-4 w-4" />
-        {{ __('pool.pool.go_my_customers') }}
-    </x-button>
+    @can('customers.view_own')
+        <x-button :href="route('agent.customers')" variant="secondary">
+            <x-icon name="users" class="h-4 w-4" />
+            {{ __('pool.pool.go_my_customers') }}
+        </x-button>
+    @endcan
 @endsection
 
 @section('content')
@@ -87,9 +89,11 @@
                             </td>
                             <td class="td text-gray-400" dir="ltr" title="{{ __('pool.pool.phone_hint') }}">{{ fa($row['masked_phone']) }}</td>
                             <td class="td">
-                                <x-button size="sm" x-on:click="claim([{{ $row['id'] }}])" x-bind:disabled="busy || limit === 0">
-                                    {{ __('pool.pool.claim') }}
-                                </x-button>
+                                @can('pool.claim')
+                                    <x-button size="sm" x-on:click="claim([{{ $row['id'] }}])" x-bind:disabled="busy || limit === 0">
+                                        {{ __('pool.pool.claim') }}
+                                    </x-button>
+                                @endcan
                             </td>
                         </tr>
                     @endforeach
@@ -109,7 +113,9 @@
             <p class="text-sm font-medium text-gray-800">
                 <span x-fa-text="count"></span> {{ __('pool.pool.selected', ['n' => '']) }}
             </p>
-            <x-button size="sm" x-on:click="claim(selected)" x-bind:disabled="busy" class="ms-auto">{{ __('pool.pool.claim_selected') }}</x-button>
+            @can('pool.claim')
+                <x-button size="sm" x-on:click="claim(selected)" x-bind:disabled="busy" class="ms-auto">{{ __('pool.pool.claim_selected') }}</x-button>
+            @endcan
             <x-button size="sm" variant="ghost" x-on:click="clear()">{{ __('pool.pool.clear_selection') }}</x-button>
         </div>
     </div>

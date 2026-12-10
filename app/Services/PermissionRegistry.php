@@ -30,7 +30,8 @@ final class PermissionRegistry
             'issues.manage' => ['label' => 'مدیریت ارجاعات و سایت‌های هدف (مدیر)', 'group' => 'ایراد سایت'],
             'imports.run' => ['label' => 'ایمپورت، ثبت دستی و سینک با API', 'group' => 'ابزار و مدیریت'],
             'distribution.manage' => ['label' => 'توزیع مشتریان (پیش‌نمایش/اجرا) (مدیر)', 'group' => 'ابزار و مدیریت'],
-            'reports.view' => ['label' => 'مشاهده گزارش‌ها و برترین‌ها', 'group' => 'ابزار و مدیریت'],
+            'reports.view' => ['label' => 'مشاهده گزارش‌های مدیریتی', 'group' => 'ابزار و مدیریت'],
+            'leaderboard.view' => ['label' => 'مشاهدهٔ جدول بهترین‌ها (کارشناس)', 'group' => 'گزارش‌ها و رتبه‌بندی'],
             'logs.activities' => ['label' => 'مشاهده لاگ فعالیت‌ها (مدیر)', 'group' => 'ابزار و مدیریت'],
             'users.manage' => ['label' => 'مدیریت کاربران (مدیر)', 'group' => 'ابزار و مدیریت'],
             'roles.manage' => ['label' => 'مدیریت نقش‌ها و دسترسی‌ها (مدیر)', 'group' => 'ابزار و مدیریت'],
@@ -52,7 +53,7 @@ final class PermissionRegistry
             'messages.logs_own',
             'surveys.participate',
             'issues.report',
-            'reports.view',
+            'leaderboard.view',
         ];
     }
 }

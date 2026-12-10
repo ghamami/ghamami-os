@@ -6,14 +6,18 @@
 
 @section('actions')
     <div class="flex flex-wrap items-center gap-2">
-        <x-button :href="route('agent.pool')" variant="secondary" size="sm">
-            <x-icon name="inbox" class="h-4 w-4" />
-            {{ __('dashboard.agent.go_pool') }}
-        </x-button>
-        <x-button :href="route('agent.customers')" size="sm">
-            <x-icon name="users" class="h-4 w-4" />
-            {{ __('dashboard.agent.go_customers') }}
-        </x-button>
+        @can('pool.claim')
+            <x-button :href="route('agent.pool')" variant="secondary" size="sm">
+                <x-icon name="inbox" class="h-4 w-4" />
+                {{ __('dashboard.agent.go_pool') }}
+            </x-button>
+        @endcan
+        @can('customers.view_own')
+            <x-button :href="route('agent.customers')" size="sm">
+                <x-icon name="users" class="h-4 w-4" />
+                {{ __('dashboard.agent.go_customers') }}
+            </x-button>
+        @endcan
     </div>
 @endsection
 
@@ -63,26 +67,31 @@
                 </div>
 
                 <div class="flex flex-wrap items-center gap-2">
-                    @if ($rank)
-                        <x-badge color="amber">{{ __('dashboard.agent.rank_badge', ['rank' => fa($rank), 'total' => fa($totalAgents)]) }}</x-badge>
-                    @endif
-                    <x-button :href="route('agent.leaderboard')" variant="secondary" size="sm">
-                        <x-icon name="trophy" class="h-4 w-4" />
-                        {{ __('dashboard.agent.view_leaderboard') }}
-                    </x-button>
+                    @can('leaderboard.view')
+                        @if ($rank)
+                            <x-badge color="amber">{{ __('dashboard.agent.rank_badge', ['rank' => fa($rank), 'total' => fa($totalAgents)]) }}</x-badge>
+                        @endif
+                        <x-button :href="route('agent.leaderboard')" variant="secondary" size="sm">
+                            <x-icon name="trophy" class="h-4 w-4" />
+                            {{ __('dashboard.agent.view_leaderboard') }}
+                        </x-button>
+                    @endcan
                 </div>
             </div>
 
             @if ($stats['wants_link'] > 0)
                 <div class="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-sky-50 px-4 py-2.5 text-xs text-sky-800">
                     <span>{{ __('dashboard.agent.links_waiting', ['n' => fa($stats['wants_link'])]) }}</span>
-                    <a href="{{ route('agent.bulk') }}" class="font-semibold text-sky-700 hover:text-sky-900">{{ __('dashboard.agent.go_bulk') }} ←</a>
+                    @can('messages.send')
+                        <a href="{{ route('agent.bulk') }}" class="font-semibold text-sky-700 hover:text-sky-900">{{ __('dashboard.agent.go_bulk') }} ←</a>
+                    @endcan
                 </div>
             @endif
         </x-card>
 
         {{-- پیگیری‌های فوری و نمودار ۱۴ روزه --}}
         <div class="grid gap-6 xl:grid-cols-3">
+            @can('followups.view')
             <div class="xl:col-span-2">
                 <x-card :title="__('dashboard.agent.urgent_title')" :padding="false">
                     @if ($urgentFollowups->isEmpty())
@@ -126,6 +135,7 @@
                     @endif
                 </x-card>
             </div>
+            @endcan
 
             <x-card :title="__('dashboard.agent.statuses_title')">
                 @if (count($statusBreakdown) === 0 || collect($statusBreakdown)->sum('count') === 0)

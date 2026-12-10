@@ -110,7 +110,9 @@
 
                 @if ($hasFilters)
                     <div class="flex items-center sm:col-span-2 lg:col-span-7">
-                        <x-button :href="route('agent.customers')" variant="ghost" size="sm">{{ __('work.my_customers.filters.clear') }}</x-button>
+                        @can('customers.view_own')
+                            <x-button :href="route('agent.customers')" variant="ghost" size="sm">{{ __('work.my_customers.filters.clear') }}</x-button>
+                        @endcan
                     </div>
                 @endif
             </form>
@@ -183,10 +185,12 @@
                                 <span x-show="!row.last_contact" class="text-gray-300">—</span>
                             </td>
                             <td class="td">
-                                <x-button size="sm" x-on:click.stop="openCustomer(row.id)">
-                                    <x-icon name="phone" class="h-4 w-4" />
-                                    {{ __('work.my_customers.register_call') }}
-                                </x-button>
+                                @can('customers.view_own')
+                                    <x-button size="sm" x-on:click.stop="openCustomer(row.id)">
+                                        <x-icon name="phone" class="h-4 w-4" />
+                                        {{ __('work.my_customers.register_call') }}
+                                    </x-button>
+                                @endcan
                             </td>
                         </tr>
                     </template>

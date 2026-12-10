@@ -83,10 +83,12 @@
                                 <textarea x-model="notes" rows="2" class="input"></textarea>
                             </div>
 
-                            <x-button x-on:click="submit()" loading="submitting">
-                                <x-icon name="send" class="h-4 w-4" />
-                                ثبت نظرسنجی
-                            </x-button>
+                            @can('surveys.participate')
+                                <x-button x-on:click="submit()" loading="submitting">
+                                    <x-icon name="send" class="h-4 w-4" />
+                                    ثبت نظرسنجی
+                                </x-button>
+                            @endcan
                         </div>
                     </x-card>
                 </div>

@@ -49,22 +49,24 @@
     <div class="space-y-6" x-data="callDrawer(@js($config))">
         <div class="flex flex-wrap items-center justify-between gap-3">
             <div class="inline-flex rounded-xl border border-gray-200 bg-white p-1 text-xs">
-                <a
-                    href="{{ route('agent.followups', ['tab' => 'open']) }}"
-                    @class([
-                        'rounded-lg px-3.5 py-2 font-medium transition',
-                        'bg-indigo-600 text-white' => $tab === 'open',
-                        'text-gray-600 hover:bg-gray-50' => $tab !== 'open',
-                    ])
-                >پیگیری‌های باز</a>
-                <a
-                    href="{{ route('agent.followups', ['tab' => 'followed']) }}"
-                    @class([
-                        'rounded-lg px-3.5 py-2 font-medium transition',
-                        'bg-indigo-600 text-white' => $tab === 'followed',
-                        'text-gray-600 hover:bg-gray-50' => $tab !== 'followed',
-                    ])
-                >مشتری‌های پیگیری‌شده ({{ fa($recentCallsCount) }})</a>
+                @can('followups.view')
+                    <a
+                        href="{{ route('agent.followups', ['tab' => 'open']) }}"
+                        @class([
+                            'rounded-lg px-3.5 py-2 font-medium transition',
+                            'bg-indigo-600 text-white' => $tab === 'open',
+                            'text-gray-600 hover:bg-gray-50' => $tab !== 'open',
+                        ])
+                    >پیگیری‌های باز</a>
+                    <a
+                        href="{{ route('agent.followups', ['tab' => 'followed']) }}"
+                        @class([
+                            'rounded-lg px-3.5 py-2 font-medium transition',
+                            'bg-indigo-600 text-white' => $tab === 'followed',
+                            'text-gray-600 hover:bg-gray-50' => $tab !== 'followed',
+                        ])
+                    >مشتری‌های پیگیری‌شده ({{ fa($recentCallsCount) }})</a>
+                @endcan
             </div>
         </div>
 
@@ -120,8 +122,10 @@
                     </div>
 
                     <div class="flex items-end gap-2 sm:col-span-2 lg:col-span-6">
-                        <x-button type="submit" size="sm">اعمال فیلتر</x-button>
-                        <x-button :href="route('agent.followups', ['tab' => 'followed'])" variant="ghost" size="sm">ریست</x-button>
+                        @can('followups.view')
+                            <x-button type="submit" size="sm">اعمال فیلتر</x-button>
+                            <x-button :href="route('agent.followups', ['tab' => 'followed'])" variant="ghost" size="sm">ریست</x-button>
+                        @endcan
                     </div>
                 </form>
             </x-card>
@@ -158,10 +162,12 @@
                                     {{ $fc->last_contacted_at ? fa($fc->last_contacted_at->diffForHumans()) : '—' }}
                                 </td>
                                 <td class="td">
-                                    <x-button size="sm" x-on:click="openCustomer({{ $fc->id }})">
-                                        <x-icon name="phone" class="h-4 w-4" />
-                                        {{ __('work.followups.open') }}
-                                    </x-button>
+                                    @can('customers.view_own')
+                                        <x-button size="sm" x-on:click="openCustomer({{ $fc->id }})">
+                                            <x-icon name="phone" class="h-4 w-4" />
+                                            {{ __('work.followups.open') }}
+                                        </x-button>
+                                    @endcan
                                 </td>
                             </tr>
                         @endforeach
@@ -221,8 +227,10 @@
                     </div>
 
                     <div class="flex items-end gap-2 sm:col-span-2 lg:col-span-6">
-                        <x-button type="submit" size="sm">اعمال فیلتر</x-button>
-                        <x-button :href="route('agent.followups', ['tab' => 'open'])" variant="ghost" size="sm">ریست</x-button>
+                        @can('followups.view')
+                            <x-button type="submit" size="sm">اعمال فیلتر</x-button>
+                            <x-button :href="route('agent.followups', ['tab' => 'open'])" variant="ghost" size="sm">ریست</x-button>
+                        @endcan
                     </div>
                 </form>
             </x-card>
@@ -281,11 +289,15 @@
                                                 @endif
                                             </div>
                                             <div class="flex shrink-0 items-center gap-2">
-                                                <button type="button" class="rounded-lg border border-gray-200 px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50" onclick="window.dispatchEvent(new CustomEvent('call-drawer:mark-done', { detail: @js($row) }))">انجام شد</button>
-                                                <button type="button" class="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-700" onclick="window.dispatchEvent(new CustomEvent('call-drawer:open', { detail: { id: {{ (int) $row['customer_id'] }} } }))">
-                                                    <x-icon name="phone" class="h-4 w-4" />
-                                                    باز کردن
-                                                </button>
+                                                @can('followups.view')
+                                                    <button type="button" class="rounded-lg border border-gray-200 px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50" onclick="window.dispatchEvent(new CustomEvent('call-drawer:mark-done', { detail: @js($row) }))">انجام شد</button>
+                                                @endcan
+                                                @can('customers.view_own')
+                                                    <button type="button" class="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-700" onclick="window.dispatchEvent(new CustomEvent('call-drawer:open', { detail: { id: {{ (int) $row['customer_id'] }} } }))">
+                                                        <x-icon name="phone" class="h-4 w-4" />
+                                                        باز کردن
+                                                    </button>
+                                                @endcan
                                             </div>
                                         </li>
                                     @endforeach

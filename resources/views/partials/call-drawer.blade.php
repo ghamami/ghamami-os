@@ -158,25 +158,30 @@
                         <div class="rounded-2xl border border-gray-100 bg-gray-50/50 p-4 space-y-4">
                             <div class="flex flex-wrap items-center justify-between gap-2">
                                 <p class="label !mb-0">{{ __('messaging.drawer.title') }}</p>
-                                <a href="{{ route('agent.messages.logs') }}" class="text-xs font-medium text-indigo-600 hover:text-indigo-700">
-                                    {{ __('ui.nav.my_message_logs') }} ←
-                                </a>
+                                @can('messages.logs_own')
+                                    <a href="{{ route('agent.messages.logs') }}" class="text-xs font-medium text-indigo-600 hover:text-indigo-700">
+                                        {{ __('ui.nav.my_message_logs') }} ←
+                                    </a>
+                                @endcan
                             </div>
 
                             <div class="flex flex-wrap items-center gap-3">
-                                <x-button
-                                    variant="secondary"
-                                    size="sm"
-                                    x-on:click="sendLink()"
-                                    x-bind:disabled="!messagingAvailable || sendingLink || current.do_not_contact"
-                                >
-                                    <x-icon name="send" class="h-4 w-4" />
-                                    <span x-text="sendingLink ? @js(__('messaging.drawer.sending')) : @js(__('messaging.drawer.send_link'))"></span>
-                                </x-button>
+                                @can('messages.send')
+                                    <x-button
+                                        variant="secondary"
+                                        size="sm"
+                                        x-on:click="sendLink()"
+                                        x-bind:disabled="!messagingAvailable || sendingLink || current.do_not_contact"
+                                    >
+                                        <x-icon name="send" class="h-4 w-4" />
+                                        <span x-text="sendingLink ? @js(__('messaging.drawer.sending')) : @js(__('messaging.drawer.send_link'))"></span>
+                                    </x-button>
+                                @endcan
                                 <span x-show="current.wants_link" class="rounded-full bg-sky-50 px-2.5 py-1 text-[11px] font-medium text-sky-700">{{ __('work.my_customers.tick_link') }}</span>
                             </div>
 
                             {{-- باکس نوشتن پیامک دلخواه برای مشتری --}}
+                            @can('messages.send')
                             <div class="space-y-2 border-t border-gray-100 pt-3">
                                 <label class="label !mb-1" for="custom-sms-box">{{ __('messaging.custom_sms.title') }}</label>
                                 <textarea
@@ -214,6 +219,7 @@
                                     </x-button>
                                 </div>
                             </div>
+                            @endcan
 
                             <p x-show="!messagingAvailable" class="text-xs text-amber-700">{{ __('messaging.drawer.unavailable') }}</p>
                             <p x-show="messagingAvailable" class="text-xs text-gray-400">{{ __('messaging.drawer.rubika_note') }}</p>
@@ -278,8 +284,10 @@
             {{-- پایین --}}
             <div class="flex flex-wrap items-center justify-end gap-2 border-t border-gray-100 bg-gray-50/60 px-5 py-3 sm:rounded-b-2xl">
                 <x-button variant="secondary" x-on:click="close()">{{ __('work.call.cancel') }}</x-button>
-                <x-button variant="secondary" x-show="hasNext" x-on:click="save(true)" loading="saving">{{ __('work.call.save_next') }}</x-button>
-                <x-button x-on:click="save(false)" loading="saving">{{ __('work.call.save') }}</x-button>
+                @can('calls.record')
+                    <x-button variant="secondary" x-show="hasNext" x-on:click="save(true)" loading="saving">{{ __('work.call.save_next') }}</x-button>
+                    <x-button x-on:click="save(false)" loading="saving">{{ __('work.call.save') }}</x-button>
+                @endcan
             </div>
         </div>
     </div>

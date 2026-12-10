@@ -7,14 +7,16 @@
 @section('actions')
     <div class="inline-flex rounded-xl border border-gray-200 bg-white p-1 text-xs">
         @foreach (['week', 'this_month', 'last_month'] as $p)
-            <a
-                href="{{ route('agent.leaderboard', ['period' => $p]) }}"
-                @class([
-                    'rounded-lg px-3 py-1.5 font-medium transition',
-                    'bg-indigo-600 text-white' => $period['preset'] === $p,
-                    'text-gray-600 hover:bg-gray-50' => $period['preset'] !== $p,
-                ])
-            >{{ __('dashboard.leaderboard.periods.'.$p) }}</a>
+            @can('leaderboard.view')
+                <a
+                    href="{{ route('agent.leaderboard', ['period' => $p]) }}"
+                    @class([
+                        'rounded-lg px-3 py-1.5 font-medium transition',
+                        'bg-indigo-600 text-white' => $period['preset'] === $p,
+                        'text-gray-600 hover:bg-gray-50' => $period['preset'] !== $p,
+                    ])
+                >{{ __('dashboard.leaderboard.periods.'.$p) }}</a>
+            @endcan
         @endforeach
     </div>
 @endsection

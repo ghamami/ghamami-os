@@ -36,9 +36,13 @@
 
                         <div class="flex items-center gap-2">
                             @if ($hasFilters)
-                                <x-button :href="route('agent.issues')" variant="ghost" size="sm">{{ __('issues.agent.clear_filter') }}</x-button>
+                                @can('issues.report')
+                                    <x-button :href="route('agent.issues')" variant="ghost" size="sm">{{ __('issues.agent.clear_filter') }}</x-button>
+                                @endcan
                             @endif
-                            <x-button type="submit" size="sm">{{ __('issues.agent.apply_filter') }}</x-button>
+                            @can('issues.report')
+                                <x-button type="submit" size="sm">{{ __('issues.agent.apply_filter') }}</x-button>
+                            @endcan
                         </div>
                     </form>
 
@@ -125,14 +129,16 @@
                         </div>
 
                         <div class="flex items-center gap-2">
-                            <x-button
-                                class="flex-1 justify-center"
-                                x-on:click="submit()"
-                                x-bind:disabled="submitting || count === 0 || !siteId"
-                            >
-                                <x-icon name="send" class="h-4 w-4" />
-                                {{ __('issues.agent.submit_btn') }}
-                            </x-button>
+                            @can('issues.report')
+                                <x-button
+                                    class="flex-1 justify-center"
+                                    x-on:click="submit()"
+                                    x-bind:disabled="submitting || count === 0 || !siteId"
+                                >
+                                    <x-icon name="send" class="h-4 w-4" />
+                                    {{ __('issues.agent.submit_btn') }}
+                                </x-button>
+                            @endcan
 
                             <x-button
                                 variant="ghost"

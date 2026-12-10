@@ -10,10 +10,12 @@
             <x-icon name="shuffle" class="h-4 w-4" />
             {{ __('dashboard.admin.go_distribution') }}
         </x-button>
-        <x-button :href="route('admin.reports')" size="sm">
-            <x-icon name="chart" class="h-4 w-4" />
-            {{ __('dashboard.admin.go_reports') }}
-        </x-button>
+        @can('reports.view')
+            <x-button :href="route('admin.reports')" size="sm">
+                <x-icon name="chart" class="h-4 w-4" />
+                {{ __('dashboard.admin.go_reports') }}
+            </x-button>
+        @endcan
     </div>
 @endsection
 
@@ -117,9 +119,11 @@
                             @endforeach
                         </x-table>
 
-                        <div class="border-t border-gray-100 px-4 py-3 text-end">
-                            <a href="{{ route('admin.reports') }}" class="text-xs font-medium text-indigo-600 hover:text-indigo-700">{{ __('dashboard.admin.team_all') }} ←</a>
-                        </div>
+                        @can('reports.view')
+                            <div class="border-t border-gray-100 px-4 py-3 text-end">
+                                <a href="{{ route('admin.reports') }}" class="text-xs font-medium text-indigo-600 hover:text-indigo-700">{{ __('dashboard.admin.team_all') }} ←</a>
+                            </div>
+                        @endcan
                     @endif
                 </x-card>
             </div>

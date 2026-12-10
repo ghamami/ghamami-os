@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\CallLog;
 use App\Models\Customer;
+use App\Models\CustomRole;
 use App\Models\Grade;
 use App\Models\Status;
 use App\Models\User;
@@ -28,6 +29,21 @@ class ReportTest extends TestCase
     {
         $this->actingAs($this->admin)->get(route('admin.reports'))->assertOk();
         $this->actingAs(User::factory()->agent()->create())->get(route('admin.reports'))->assertForbidden();
+    }
+
+    public function test_agent_with_legacy_reports_permission_cannot_open_admin_reports_or_export(): void
+    {
+        $role = CustomRole::create([
+            'name' => 'Agent reports legacy role',
+            'slug' => 'agent-reports-legacy-role',
+            'base_role' => User::ROLE_AGENT,
+            'permissions' => ['reports.view', 'leaderboard.view'],
+            'is_active' => true,
+        ]);
+        $agent = User::factory()->agent()->create(['custom_role_id' => $role->id]);
+
+        $this->actingAs($agent)->get(route('admin.reports'))->assertForbidden();
+        $this->actingAs($agent)->get(route('admin.reports.export'))->assertForbidden();
     }
 
     public function test_report_aggregates_calls_sales_and_grade_filter(): void
