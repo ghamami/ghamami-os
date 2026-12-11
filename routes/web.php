@@ -38,7 +38,7 @@ Route::middleware('guest')->group(function () {
         ->name('login.store');
 });
 
-Route::middleware(['auth', 'active'])->group(function () {
+Route::middleware(['auth', 'active', 'custom-role-active'])->group(function () {
 
     Route::post('/logout', [LoginController::class, 'destroy'])->name('logout');
     Route::redirect('/', '/dashboard');

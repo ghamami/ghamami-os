@@ -84,11 +84,10 @@ class User extends Authenticatable
             return false;
         }
 
-        if ($this->custom_role_id) {
+        if ($this->custom_role_id !== null) {
             $roleModel = $this->relationLoaded('customRole') ? $this->customRole : $this->customRole()->first();
-            if ($roleModel && $roleModel->is_active) {
-                return $roleModel->hasPermission($permission);
-            }
+
+            return $roleModel?->hasPermission($permission) ?? false;
         }
 
         if ($this->isAdmin()) {

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnsureCustomRoleIsActive;
 use App\Http\Middleware\EnsurePermission;
 use App\Http\Middleware\EnsureRole;
 use App\Http\Middleware\EnsureUserIsActive;
@@ -19,6 +20,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'role' => EnsureRole::class,
             'active' => EnsureUserIsActive::class,
             'permission' => EnsurePermission::class,
+            'custom-role-active' => EnsureCustomRoleIsActive::class,
         ]);
 
         // همه‌ی مسیرهای /agent/*، /admin/* و /dashboard (غیر از لاگین) در صورت قطع نشست JSON برمی‌گردانند
