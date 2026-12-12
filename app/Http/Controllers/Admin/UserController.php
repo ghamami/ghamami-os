@@ -7,8 +7,10 @@ use App\Http\Requests\Admin\UserStoreRequest;
 use App\Http\Requests\Admin\UserUpdateRequest;
 use App\Http\Responses\ApiResponse;
 use App\Models\User;
+use App\Services\AuditLogger;
 use App\Services\LockoutGuard;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class UserController extends Controller
@@ -34,23 +36,34 @@ class UserController extends Controller
         ]);
     }
 
-    public function store(UserStoreRequest $request): JsonResponse
+    public function store(UserStoreRequest $request, AuditLogger $audit): JsonResponse
     {
         $data = $request->validated();
 
-        $user = User::create([
-            'name' => $data['name'],
-            'username' => $data['username'],
-            'password' => $data['password'],
-            'role' => $data['role'],
-            'monthly_target' => $data['role'] === User::ROLE_AGENT ? (int) ($data['monthly_target'] ?? 0) : 0,
-            'is_active' => true,
-        ]);
+        $user = DB::transaction(function () use ($data, $request, $audit): User {
+            $user = User::create([
+                'name' => $data['name'],
+                'username' => $data['username'],
+                'password' => $data['password'],
+                'role' => $data['role'],
+                'monthly_target' => $data['role'] === User::ROLE_AGENT ? (int) ($data['monthly_target'] ?? 0) : 0,
+                'is_active' => true,
+            ]);
+
+            $audit->record('user_created', $user, before: null, after: [
+                'name' => $user->name,
+                'username' => $user->username,
+                'role' => $user->role,
+                'is_active' => (bool) $user->is_active,
+            ], request: $request);
+
+            return $user;
+        });
 
         return ApiResponse::ok(['id' => $user->id], __('work.users.created'), 201);
     }
 
-    public function update(UserUpdateRequest $request, User $user, LockoutGuard $lockout): JsonResponse
+    public function update(UserUpdateRequest $request, User $user, LockoutGuard $lockout, AuditLogger $audit): JsonResponse
     {
         $data = $request->validated();
         $me = $request->user();
@@ -62,14 +75,37 @@ class UserController extends Controller
             'monthly_target' => $data['role'] === User::ROLE_AGENT ? (int) ($data['monthly_target'] ?? 0) : 0,
             'is_active' => $isActive,
         ];
+        $before = [
+            'role' => $user->role,
+            'is_active' => (bool) $user->is_active,
+        ];
 
         if (! empty($data['password'])) {
             $attributes['password'] = $data['password'];
         }
 
         $lockout->protect(
-            function () use ($user, $attributes): void {
+            function () use ($user, $attributes, $before, $isActive, $data, $audit, $request): void {
                 User::query()->findOrFail($user->id)->update($attributes);
+                if ($before['is_active'] !== $isActive) {
+                    $audit->record(
+                        $isActive ? 'user_activated' : 'user_deactivated',
+                        $user,
+                        before: ['is_active' => $before['is_active']],
+                        after: ['is_active' => $isActive],
+                        request: $request,
+                    );
+                }
+
+                if ($before['role'] !== $data['role']) {
+                    $audit->record(
+                        'user_role_changed',
+                        $user,
+                        before: ['role' => $before['role']],
+                        after: ['role' => $data['role']],
+                        request: $request,
+                    );
+                }
             },
             userChanges: [$user->id => ['role' => $data['role'], 'is_active' => $isActive]],
             preserveAdminUserId: (int) $me->id,

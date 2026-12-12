@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\ActivityLogIndexRequest;
 use App\Models\ActivityLog;
 use App\Models\Customer;
+use App\Models\CustomRole;
 use App\Models\Status;
 use App\Models\User;
 use Carbon\Carbon;
@@ -24,6 +25,16 @@ class ActivityLogController extends Controller
         'site_issue_reported',
         'site_issue_status',
         'settings_updated',
+        'role_created',
+        'role_updated',
+        'role_activated',
+        'role_deactivated',
+        'user_role_assigned',
+        'user_created',
+        'user_activated',
+        'user_deactivated',
+        'user_role_changed',
+        'security_lockout_blocked',
     ];
 
     public function index(ActivityLogIndexRequest $request): View
@@ -61,6 +72,8 @@ class ActivityLogController extends Controller
             'actor' => $log->user?->name ?? __('activity.system'),
             'customer_name' => $log->customer?->full_name,
             'customer_phone' => $log->customer?->phone,
+            'subject' => $this->subjectLabel($log),
+            'ip_address' => $log->ip_address,
             'detail' => $this->describe($log, $usersMap, $statusesMap),
         ])->all();
 
@@ -89,12 +102,26 @@ class ActivityLogController extends Controller
             'released', 'expired' => 'amber',
             'site_issue_reported', 'site_issue_status' => 'red',
             'settings_updated' => 'violet',
+            'role_created', 'role_updated', 'role_activated', 'role_deactivated' => 'violet',
+            'user_role_assigned', 'user_created', 'user_activated', 'user_deactivated', 'user_role_changed' => 'sky',
+            'security_lockout_blocked' => 'red',
             default => 'gray',
         };
     }
 
     private function describe(ActivityLog $log, array $usersMap, $statusesMap): string
     {
+        if ($log->before_value !== null || $log->after_value !== null) {
+            $before = $log->before_value === null
+                ? '—'
+                : json_encode($log->before_value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            $after = $log->after_value === null
+                ? '—'
+                : json_encode($log->after_value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
+            return __('activity.audit_change', ['before' => $before, 'after' => $after]);
+        }
+
         $userName = fn (?string $id): string => $id && isset($usersMap[(int) $id])
             ? $usersMap[(int) $id]
             : ($id ? '#'.fa($id) : __('activity.pool_label'));
@@ -123,6 +150,21 @@ class ActivityLogController extends Controller
             'settings_updated' => $this->describeSettings($log->new_value),
             default => trim(($log->old_value ?? '').' → '.($log->new_value ?? '')),
         };
+    }
+
+    private function subjectLabel(ActivityLog $log): ?string
+    {
+        if (! $log->subject_type) {
+            return null;
+        }
+
+        $type = match ($log->subject_type) {
+            'role', CustomRole::class => __('activity.subjects.role'),
+            'user', User::class => __('activity.subjects.user'),
+            default => $log->subject_type,
+        };
+
+        return $type.($log->subject_id ? ' #'.fa((string) $log->subject_id) : '');
     }
 
     private function describeSettings(?string $keys): string

@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\CustomRole;
 use App\Models\User;
+use App\Services\AuditLogger;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -25,68 +26,116 @@ final class LockoutGuard
         ?int $preserveAdminUserId = null,
         ?int $preventSelfDowngradeUserId = null,
     ): mixed {
-        return DB::transaction(function () use (
-            $mutation,
-            $userChanges,
-            $roleChanges,
-            $preserveAdminUserId,
-            $preventSelfDowngradeUserId,
-        ) {
-            // All lockout-sensitive writers take these locks in the same order.
-            $roles = CustomRole::query()
-                ->orderBy('id')
-                ->lockForUpdate()
-                ->get()
-                ->keyBy('id');
+        try {
+            return DB::transaction(function () use (
+                $mutation,
+                $userChanges,
+                $roleChanges,
+                $preserveAdminUserId,
+                $preventSelfDowngradeUserId,
+            ) {
+                // All lockout-sensitive writers take these locks in the same order.
+                $roles = CustomRole::query()
+                    ->orderBy('id')
+                    ->lockForUpdate()
+                    ->get()
+                    ->keyBy('id');
 
-            $users = User::query()
-                ->orderBy('id')
-                ->lockForUpdate()
-                ->get();
+                $users = User::query()
+                    ->orderBy('id')
+                    ->lockForUpdate()
+                    ->get();
 
-            $currentFullAdminIds = $users
-                ->filter(fn (User $user): bool => $this->isFullAdmin($user, $roles))
-                ->modelKeys();
+                $currentFullAdminIds = $users
+                    ->filter(fn (User $user): bool => $this->isFullAdmin($user, $roles))
+                    ->modelKeys();
 
-            if ($preventSelfDowngradeUserId !== null) {
-                $self = $users->firstWhere('id', $preventSelfDowngradeUserId);
-                $selfChanges = $userChanges[$preventSelfDowngradeUserId] ?? [];
+                if ($preventSelfDowngradeUserId !== null) {
+                    $self = $users->firstWhere('id', $preventSelfDowngradeUserId);
+                    $selfChanges = $userChanges[$preventSelfDowngradeUserId] ?? [];
 
-                if (
-                    $self
-                    && (
-                        (array_key_exists('role', $selfChanges) && $selfChanges['role'] !== $self->role)
-                        || (array_key_exists('is_active', $selfChanges) && ! (bool) $selfChanges['is_active'])
-                    )
-                ) {
+                    if (
+                        $self
+                        && (
+                            (array_key_exists('role', $selfChanges) && $selfChanges['role'] !== $self->role)
+                            || (array_key_exists('is_active', $selfChanges) && ! (bool) $selfChanges['is_active'])
+                        )
+                    ) {
+                        throw ValidationException::withMessages([
+                            'lockout' => 'مدیر نمی‌تواند خودش را غیرفعال یا به کارشناس تبدیل کند.',
+                        ]);
+                    }
+                }
+
+                $remainingFullAdmins = $users->filter(
+                    fn (User $user): bool => $this->isFullAdmin($user, $roles, $userChanges, $roleChanges)
+                );
+
+                if ($remainingFullAdmins->isEmpty()) {
                     throw ValidationException::withMessages([
-                        'lockout' => 'مدیر نمی‌تواند خودش را غیرفعال یا به کارشناس تبدیل کند.',
+                        'lockout' => 'این تغییر مجاز نیست؛ باید دست‌کم یک مدیر کاملِ فعال با دسترسی مدیریت نقش‌ها و کاربران باقی بماند.',
                     ]);
                 }
+
+                if (
+                    $preserveAdminUserId !== null
+                    && in_array($preserveAdminUserId, $currentFullAdminIds, true)
+                    && ! $remainingFullAdmins->contains('id', $preserveAdminUserId)
+                ) {
+                    throw ValidationException::withMessages([
+                        'lockout' => 'نمی‌توانید دسترسی مدیر کامل حساب خودتان را کاهش دهید.',
+                    ]);
+                }
+
+                return $mutation();
+            });
+        } catch (ValidationException $exception) {
+            if ($exception->errors()['lockout'] ?? false) {
+                $userId = array_key_first($userChanges);
+                $roleId = array_key_first($roleChanges);
+                $subjectType = $roleId !== null ? 'role' : 'user';
+                $subjectId = $roleId ?? $userId;
+                $before = $roleId !== null
+                    ? $this->roleSnapshot((int) $roleId)
+                    : ($userId !== null ? $this->userSnapshot((int) $userId) : null);
+                $after = $roleId !== null
+                    ? ($roleChanges[$roleId] ?? null)
+                    : ($userId !== null ? ($userChanges[$userId] ?? null) : null);
+
+                app(AuditLogger::class)->record(
+                    'security_lockout_blocked',
+                    $subjectType,
+                    $subjectId !== null ? (int) $subjectId : null,
+                    $before,
+                    $after,
+                );
             }
 
-            $remainingFullAdmins = $users->filter(
-                fn (User $user): bool => $this->isFullAdmin($user, $roles, $userChanges, $roleChanges)
-            );
+            throw $exception;
+        }
+    }
 
-            if ($remainingFullAdmins->isEmpty()) {
-                throw ValidationException::withMessages([
-                    'lockout' => 'این تغییر مجاز نیست؛ باید دست‌کم یک مدیر کاملِ فعال با دسترسی مدیریت نقش‌ها و کاربران باقی بماند.',
-                ]);
-            }
+    private function roleSnapshot(int $roleId): ?array
+    {
+        $role = CustomRole::query()->find($roleId);
 
-            if (
-                $preserveAdminUserId !== null
-                && in_array($preserveAdminUserId, $currentFullAdminIds, true)
-                && ! $remainingFullAdmins->contains('id', $preserveAdminUserId)
-            ) {
-                throw ValidationException::withMessages([
-                    'lockout' => 'نمی‌توانید دسترسی مدیر کامل حساب خودتان را کاهش دهید.',
-                ]);
-            }
+        return $role ? [
+            'name' => $role->name,
+            'base_role' => $role->base_role,
+            'permissions' => array_values($role->permissions ?? []),
+            'is_active' => (bool) $role->is_active,
+        ] : null;
+    }
 
-            return $mutation();
-        });
+    private function userSnapshot(int $userId): ?array
+    {
+        $user = User::query()->find($userId);
+
+        return $user ? [
+            'role' => $user->role,
+            'custom_role_id' => $user->custom_role_id,
+            'is_active' => (bool) $user->is_active,
+        ] : null;
     }
 
     /**

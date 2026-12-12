@@ -6,13 +6,15 @@ use App\Http\Controllers\Controller;
 use App\Http\Responses\ApiResponse;
 use App\Models\CustomRole;
 use App\Models\User;
+use App\Services\AuditLogger;
 use App\Services\LockoutGuard;
 use App\Services\PermissionRegistry;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
-use Illuminate\View\View;
 use Illuminate\Validation\Rule;
+use Illuminate\View\View;
 
 class RoleController extends Controller
 {
@@ -54,7 +56,7 @@ class RoleController extends Controller
         ]);
     }
 
-    public function store(Request $request): JsonResponse
+    public function store(Request $request, AuditLogger $audit): JsonResponse
     {
         $validPerms = array_keys(PermissionRegistry::all());
 
@@ -74,21 +76,27 @@ class RoleController extends Controller
             $slug = $baseSlug.'-'.$counter++;
         }
 
-        $role = CustomRole::create([
-            'name' => trim($data['name']),
-            'slug' => $slug,
-            'base_role' => $data['base_role'],
-            'description' => isset($data['description']) && trim($data['description']) !== ''
-                ? trim($data['description'])
-                : null,
-            'permissions' => array_values(array_unique($data['permissions'] ?? [])),
-            'is_active' => $request->boolean('is_active', true),
-        ]);
+        $role = DB::transaction(function () use ($data, $slug, $request, $audit): CustomRole {
+            $role = CustomRole::create([
+                'name' => trim($data['name']),
+                'slug' => $slug,
+                'base_role' => $data['base_role'],
+                'description' => isset($data['description']) && trim($data['description']) !== ''
+                    ? trim($data['description'])
+                    : null,
+                'permissions' => array_values(array_unique($data['permissions'] ?? [])),
+                'is_active' => $request->boolean('is_active', true),
+            ]);
+
+            $audit->record('role_created', $role, before: null, after: $this->roleAuditValues($role), request: $request);
+
+            return $role;
+        });
 
         return ApiResponse::ok(['id' => $role->id], 'رول جدید با موفقیت ایجاد شد.', 201);
     }
 
-    public function update(Request $request, CustomRole $role, LockoutGuard $lockout): JsonResponse
+    public function update(Request $request, CustomRole $role, LockoutGuard $lockout, AuditLogger $audit): JsonResponse
     {
         $validPerms = array_keys(PermissionRegistry::all());
 
@@ -111,9 +119,21 @@ class RoleController extends Controller
             'is_active' => $request->boolean('is_active', true),
         ];
 
+        $before = $this->roleAuditValues($role);
+        $after = $this->roleAuditValues((new CustomRole)->forceFill($attributes));
+        $addedPermissions = array_values(array_diff($after['permissions'], $before['permissions']));
+        $removedPermissions = array_values(array_diff($before['permissions'], $after['permissions']));
+        $after['permissions_added'] = $addedPermissions;
+        $after['permissions_removed'] = $removedPermissions;
+
+        $action = $before['is_active'] !== $after['is_active']
+            ? ($after['is_active'] ? 'role_activated' : 'role_deactivated')
+            : 'role_updated';
+
         $lockout->protect(
-            function () use ($role, $attributes): void {
+            function () use ($role, $attributes, $audit, $action, $before, $after, $request): void {
                 CustomRole::query()->findOrFail($role->id)->update($attributes);
+                $audit->record($action, $role, before: $before, after: $after, request: $request);
             },
             roleChanges: [$role->id => $attributes],
             preserveAdminUserId: (int) $request->user()->id,
@@ -122,7 +142,7 @@ class RoleController extends Controller
         return ApiResponse::ok(['id' => $role->id], 'رول و دسترسی‌ها بروزرسانی شد.');
     }
 
-    public function assignUser(Request $request, LockoutGuard $lockout): JsonResponse
+    public function assignUser(Request $request, LockoutGuard $lockout, AuditLogger $audit): JsonResponse
     {
         $data = $request->validate([
             'user_id' => ['required', 'integer', 'exists:users,id'],
@@ -141,14 +161,35 @@ class RoleController extends Controller
             $userChanges[$userId]['role'] = $targetRole->base_role;
         }
 
+        $beforeUser = User::query()->findOrFail($userId);
+        $before = [
+            'custom_role_id' => $beforeUser->custom_role_id,
+            'role' => $beforeUser->role,
+        ];
+        $after = [
+            'custom_role_id' => $roleId,
+            'role' => $updateData['role'] ?? $beforeUser->role,
+        ];
+
         $lockout->protect(
-            function () use ($userId, $updateData): void {
+            function () use ($userId, $updateData, $audit, $before, $after, $request): void {
                 User::query()->findOrFail($userId)->update($updateData);
+                $audit->record('user_role_assigned', 'user', $userId, $before, $after, $request);
             },
             userChanges: $userChanges,
             preserveAdminUserId: (int) $request->user()->id,
         );
 
         return ApiResponse::ok(['id' => $userId], 'رول کاربر به‌روزرسانی شد.');
+    }
+
+    private function roleAuditValues(CustomRole $role): array
+    {
+        return [
+            'name' => $role->name,
+            'base_role' => $role->base_role,
+            'permissions' => array_values($role->permissions ?? []),
+            'is_active' => (bool) $role->is_active,
+        ];
     }
 }

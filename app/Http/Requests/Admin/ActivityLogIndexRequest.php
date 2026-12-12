@@ -14,7 +14,7 @@ class ActivityLogIndexRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'action' => ['nullable', 'in:call,assigned,released,claimed,distributed,expired,settings_updated,site_issue_reported,site_issue_status'],
+            'action' => ['nullable', 'in:call,assigned,released,claimed,distributed,expired,settings_updated,site_issue_reported,site_issue_status,role_created,role_updated,role_activated,role_deactivated,user_role_assigned,user_created,user_activated,user_deactivated,user_role_changed,security_lockout_blocked'],
             'user' => ['nullable', 'string', 'max:10'],
             'q' => ['nullable', 'string', 'max:100'],
             'from' => ['nullable', 'date'],

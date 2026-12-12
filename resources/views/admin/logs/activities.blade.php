@@ -63,11 +63,13 @@
             @if (count($rows) === 0)
                 <x-empty-state icon="clipboard" :title="__('activity.empty_title')" :description="__('activity.empty_description')" />
             @else
-                <x-table :cols="5">
+                <x-table :cols="7">
                     <x-slot:head>
                         <th class="th">{{ __('activity.columns.time') }}</th>
                         <th class="th">{{ __('activity.columns.action') }}</th>
                         <th class="th">{{ __('activity.columns.actor') }}</th>
+                        <th class="th">{{ __('activity.columns.ip') }}</th>
+                        <th class="th">{{ __('activity.columns.subject') }}</th>
                         <th class="th">{{ __('activity.columns.customer') }}</th>
                         <th class="th">{{ __('activity.columns.detail') }}</th>
                     </x-slot:head>
@@ -82,6 +84,8 @@
                                 <x-badge :color="$row['action_color']" dot>{{ $row['action_label'] }}</x-badge>
                             </td>
                             <td class="td text-gray-700">{{ $row['actor'] }}</td>
+                            <td class="td text-xs text-gray-500" dir="ltr">{{ $row['ip_address'] ?? '—' }}</td>
+                            <td class="td text-xs text-gray-600">{{ $row['subject'] ?? '—' }}</td>
                             <td class="td">
                                 @if ($row['customer_phone'])
                                     <p class="font-medium text-gray-800">{{ $row['customer_name'] ?? __('crm.customers.unnamed') }}</p>

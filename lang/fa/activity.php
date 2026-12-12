@@ -28,6 +28,8 @@ return [
         'time' => 'زمان',
         'action' => 'عملیات',
         'actor' => 'انجام‌دهنده',
+        'ip' => 'نشانی IP',
+        'subject' => 'موضوع',
         'customer' => 'مشتری',
         'detail' => 'شرح تغییر',
     ],
@@ -42,6 +44,16 @@ return [
         'site_issue_reported' => 'گزارش مشکل سایت',
         'site_issue_status' => 'تغییر وضعیت ایراد سایت',
         'settings_updated' => 'تغییر تنظیمات',
+        'role_created' => 'ساخت نقش',
+        'role_updated' => 'ویرایش نقش',
+        'role_activated' => 'فعال‌سازی نقش',
+        'role_deactivated' => 'غیرفعال‌سازی نقش',
+        'user_role_assigned' => 'تخصیص نقش کاربر',
+        'user_created' => 'ساخت کاربر',
+        'user_activated' => 'فعال‌سازی کاربر',
+        'user_deactivated' => 'غیرفعال‌سازی کاربر',
+        'user_role_changed' => 'تغییر نقش کاربر',
+        'security_lockout_blocked' => 'جلوگیری امنیتی از قفل‌شدن مدیران',
     ],
 
     'details' => [
@@ -57,6 +69,12 @@ return [
         'settings' => 'ویرایش تنظیمات: :fields',
         'settings_generic' => 'تنظیمات سیستم بروزرسانی شد',
     ],
+
+    'subjects' => [
+        'role' => 'نقش',
+        'user' => 'کاربر',
+    ],
+    'audit_change' => 'قبل: :before | بعد: :after',
 
     'system' => 'سیستم',
     'pool_label' => 'استخر',

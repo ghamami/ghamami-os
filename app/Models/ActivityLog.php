@@ -13,7 +13,11 @@ class ActivityLog extends Model
 
     protected function casts(): array
     {
-        return ['created_at' => 'datetime'];
+        return [
+            'created_at' => 'datetime',
+            'before_value' => 'array',
+            'after_value' => 'array',
+        ];
     }
 
     public function user(): BelongsTo
