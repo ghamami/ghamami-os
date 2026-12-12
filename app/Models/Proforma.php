@@ -3,9 +3,11 @@
 namespace App\Models;
 
 use App\Services\AuditLogger;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -97,7 +99,7 @@ class Proforma extends Model
         });
 
         static::creating(function (Proforma $proforma) {
-            $proforma->registered_at ??= now('UTC');
+            $proforma->registered_at ??= now()->startOfSecond();
             $proforma->source ??= self::SOURCE_MANUAL;
             $proforma->status ??= self::STATUS_PENDING;
             $proforma->created_by ??= auth()->id();
@@ -124,7 +126,44 @@ class Proforma extends Model
         return $this->belongsTo(User::class, 'updated_by');
     }
 
-    public function priceValidUntil(): \Illuminate\Support\Carbon
+    protected function registeredAt(): Attribute
+    {
+        return $this->utcDateAttribute();
+    }
+
+    protected function dueAt(): Attribute
+    {
+        return $this->utcDateAttribute();
+    }
+
+    protected function warehouseAt(): Attribute
+    {
+        return $this->utcDateAttribute();
+    }
+
+    protected function sentAt(): Attribute
+    {
+        return $this->utcDateAttribute();
+    }
+
+    protected function cancelledAt(): Attribute
+    {
+        return $this->utcDateAttribute();
+    }
+
+    private function utcDateAttribute(): Attribute
+    {
+        return Attribute::make(
+            get: fn (?string $value) => $value === null
+                ? null
+                : Carbon::parse($value, 'UTC')->setTimezone(config('app.timezone')),
+            set: fn ($value) => $value === null
+                ? null
+                : Carbon::parse($value, config('app.timezone'))->utc()->format('Y-m-d H:i:s'),
+        );
+    }
+
+    public function priceValidUntil(): Carbon
     {
         return $this->registered_at->copy()->addHours((int) config('proformas.price_valid_hours', 3));
     }
@@ -147,12 +186,29 @@ class Proforma extends Model
         return ! $this->isPriceExpired() && $deadline->lessThanOrEqualTo(now('UTC')->addMinutes($minutes));
     }
 
+    public function isOverdue(): bool
+    {
+        return in_array($this->status, [self::STATUS_PENDING, self::STATUS_IN_WAREHOUSE], true)
+            && $this->due_at !== null
+            && $this->due_at->lessThan(now());
+    }
+
+    public function isDueAtSoon(): bool
+    {
+        return in_array($this->status, [self::STATUS_PENDING, self::STATUS_IN_WAREHOUSE], true)
+            && $this->due_at !== null
+            && ! $this->isOverdue()
+            && $this->due_at->lessThanOrEqualTo(now()->addMinutes((int) config('proformas.due_soon_minutes', 60)));
+    }
+
     public function statusColor(): string
     {
         return match (true) {
             $this->status === self::STATUS_SENT => 'green',
             $this->status === self::STATUS_CANCELLED => 'gray',
+            $this->isOverdue() => 'red',
             $this->isPriceExpired() => 'red',
+            $this->isDueAtSoon() => 'amber',
             $this->isDueSoon() => 'amber',
             default => 'slate',
         };

@@ -52,6 +52,7 @@ final class Navigation
                     'url' => route('admin.menus.builder'),
                     'active' => request()->routeIs('admin.menus.builder'),
                 ];
+
                 return;
             }
             self::appendMenuBuilder($node['children']);
@@ -113,6 +114,7 @@ final class Navigation
                     'url' => route($node['route']),
                     'active' => request()->routeIs($node['match'] ?? $node['route']),
                 ];
+
                 continue;
             }
 
@@ -178,6 +180,7 @@ final class Navigation
                 return true;
             }
         }
+
         return false;
     }
 
@@ -188,6 +191,14 @@ final class Navigation
                 'route' => 'agent.dashboard',
                 'label' => 'ui.nav.dashboard',
                 'icon' => 'home',
+            ],
+            [
+                'label' => 'ui.nav.proformas',
+                'icon' => 'document',
+                'children' => [
+                    ['route' => 'proformas.dashboard', 'label' => 'ui.nav.proformas_dashboard', 'icon' => 'chart', 'match' => 'proformas.dashboard', 'permission' => 'proformas.view'],
+                    ['route' => 'proformas.index', 'label' => 'ui.nav.proformas_list', 'icon' => 'document', 'match' => 'proformas.index', 'permission' => 'proformas.view'],
+                ],
             ],
             [
                 'label' => 'ui.nav.customer_management_agent',
@@ -209,6 +220,14 @@ final class Navigation
     private static function adminStructure(): array
     {
         return [
+            [
+                'label' => 'ui.nav.proformas',
+                'icon' => 'document',
+                'children' => [
+                    ['route' => 'proformas.dashboard', 'label' => 'ui.nav.proformas_dashboard', 'icon' => 'chart', 'match' => 'proformas.dashboard', 'permission' => 'proformas.view'],
+                    ['route' => 'proformas.index', 'label' => 'ui.nav.proformas_list', 'icon' => 'document', 'match' => 'proformas.index', 'permission' => 'proformas.view'],
+                ],
+            ],
             [
                 'label' => 'ui.nav.customer_management_admin',
                 'icon' => 'users',

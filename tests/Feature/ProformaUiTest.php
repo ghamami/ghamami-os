@@ -1,0 +1,267 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\ActivityLog;
+use App\Models\CustomRole;
+use App\Models\Proforma;
+use App\Models\User;
+use App\Support\MenuCatalog;
+use App\Support\Navigation;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class ProformaUiTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private static int $numberSequence = 0;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->withoutVite();
+    }
+
+    public function test_view_only_user_can_open_pages_but_every_operation_is_forbidden(): void
+    {
+        $viewer = $this->operator(['proformas.view']);
+        $proforma = $this->makeProforma();
+
+        $this->actingAs($viewer)->get(route('proformas.dashboard'))->assertOk();
+        $this->actingAs($viewer)->get(route('proformas.index'))->assertOk();
+        $this->actingAs($viewer)->get(route('proformas.show', $proforma))->assertOk();
+
+        $this->actingAs($viewer)->get(route('proformas.create'))->assertForbidden();
+        $this->actingAs($viewer)->get(route('proformas.customers.search', ['q' => 'علی']))->assertForbidden();
+        $this->actingAs($viewer)->postJson(route('proformas.store'), [])->assertForbidden();
+        $this->actingAs($viewer)->patchJson(route('proformas.update', $proforma), [])->assertForbidden();
+        $this->actingAs($viewer)->patchJson(route('proformas.schedule', $proforma), [])->assertForbidden();
+        $this->actingAs($viewer)->postJson(route('proformas.warehouse', $proforma))->assertForbidden();
+        $this->actingAs($viewer)->postJson(route('proformas.sent', $proforma))->assertForbidden();
+        $this->actingAs($viewer)->postJson(route('proformas.cancel', $proforma), ['reason' => 'test'])->assertForbidden();
+        $this->actingAs($viewer)->postJson(route('proformas.revert', $proforma))->assertForbidden();
+    }
+
+    public function test_operator_can_use_permissions_without_role_middleware_and_admin_can_revert(): void
+    {
+        $operator = $this->operator([
+            'proformas.view',
+            'proformas.manual',
+            'proformas.schedule',
+            'proformas.stamp',
+            'proformas.cancel',
+        ]);
+        $proforma = $this->makeProforma();
+
+        $this->actingAs($operator)->get(route('proformas.create'))->assertOk();
+        $this->actingAs($operator)->postJson(route('proformas.warehouse', $proforma))->assertOk();
+        $this->actingAs($operator)->postJson(route('proformas.sent', $proforma))->assertOk();
+        $this->assertSame(Proforma::STATUS_SENT, $proforma->fresh()->status);
+
+        $admin = User::factory()->admin()->create(['custom_role_id' => null]);
+        $warehouseProforma = $this->makeProforma();
+        $warehouseProforma->sendToWarehouse($admin);
+
+        $this->actingAs($admin)->postJson(route('proformas.revert', $warehouseProforma))->assertOk();
+        $this->assertSame(Proforma::STATUS_PENDING, $warehouseProforma->fresh()->status);
+        $this->assertNull($warehouseProforma->fresh()->warehouse_at);
+    }
+
+    public function test_operation_permissions_are_independent(): void
+    {
+        $scheduleUser = $this->operator(['proformas.schedule']);
+        $scheduleProforma = $this->makeProforma(['number' => 'MATRIX-SCHEDULE']);
+        $this->actingAs($scheduleUser)
+            ->patchJson(route('proformas.schedule', $scheduleProforma), ['note' => 'یادداشت'])
+            ->assertOk();
+        $this->actingAs($scheduleUser)->postJson(route('proformas.warehouse', $scheduleProforma))->assertForbidden();
+        $this->actingAs($scheduleUser)->postJson(route('proformas.cancel', $scheduleProforma), ['reason' => 'لغو'])->assertForbidden();
+
+        $stampUser = $this->operator(['proformas.stamp']);
+        $stampProforma = $this->makeProforma(['number' => 'MATRIX-STAMP']);
+        $this->actingAs($stampUser)->postJson(route('proformas.warehouse', $stampProforma))->assertOk();
+        $this->actingAs($stampUser)->patchJson(route('proformas.schedule', $stampProforma), ['note' => 'یادداشت'])->assertForbidden();
+        $this->actingAs($stampUser)->postJson(route('proformas.cancel', $stampProforma), ['reason' => 'لغو'])->assertForbidden();
+
+        $cancelUser = $this->operator(['proformas.cancel']);
+        $cancelProforma = $this->makeProforma(['number' => 'MATRIX-CANCEL']);
+        $this->actingAs($cancelUser)->postJson(route('proformas.cancel', $cancelProforma), ['reason' => 'درخواست مشتری'])->assertOk();
+        $this->actingAs($cancelUser)->postJson(route('proformas.warehouse', $cancelProforma))->assertForbidden();
+
+        $manualUser = $this->operator(['proformas.manual']);
+        $this->actingAs($manualUser)->postJson(route('proformas.store'), [
+            'fiscal_year' => 1405,
+            'number' => 'MATRIX-MANUAL',
+            'customer_name' => 'مشتری دستی',
+        ])->assertCreated();
+        $this->actingAs($manualUser)->patchJson(route('proformas.schedule', $cancelProforma), ['note' => 'یادداشت'])->assertForbidden();
+    }
+
+    public function test_guest_is_redirected_to_login_for_proforma_pages(): void
+    {
+        $this->get(route('proformas.dashboard'))->assertRedirect(route('login'));
+        $this->get(route('proformas.index'))->assertRedirect(route('login'));
+    }
+
+    public function test_filters_cover_status_overdue_today_expired_dates_search_and_keep_query_on_pagination(): void
+    {
+        config(['proformas.price_valid_hours' => 3]);
+        $late = $this->makeProforma([
+            'number' => 'FILTER-LATE',
+            'customer_name' => 'مشتری دیرکرد',
+            'registered_at' => now()->subDay(),
+            'due_at' => now()->subDay()->subHour(),
+        ]);
+        $today = $this->makeProforma([
+            'number' => 'FILTER-TODAY',
+            'customer_name' => 'مشتری امروز',
+            'due_at' => now()->addMinutes(30),
+        ]);
+        $expired = $this->makeProforma([
+            'number' => 'FILTER-PRICE',
+            'customer_name' => 'مشتری قیمت',
+            'registered_at' => now()->subDays(5)->subHours(5),
+            'due_at' => now()->addDay(),
+        ]);
+
+        $this->actingAs(User::factory()->agent()->create(['custom_role_id' => null]))
+            ->get(route('proformas.index', ['q' => 'FILTER-LATE']))
+            ->assertOk()
+            ->assertSee('FILTER-LATE')
+            ->assertDontSee('FILTER-TODAY');
+
+        $this->get(route('proformas.index', ['status' => Proforma::STATUS_PENDING, 'urgency' => 'overdue']))
+            ->assertOk()->assertSee('FILTER-LATE')->assertDontSee('FILTER-TODAY');
+        $this->get(route('proformas.index', ['urgency' => 'today']))
+            ->assertOk()->assertSee('FILTER-TODAY')->assertDontSee('FILTER-LATE');
+        $this->get(route('proformas.index', ['urgency' => 'price_expired']))
+            ->assertOk()->assertSee('FILTER-PRICE')->assertDontSee('FILTER-TODAY');
+        $this->get(route('proformas.index', [
+            'from' => now()->subDays(2)->format('Y-m-d'),
+            'to' => now()->format('Y-m-d'),
+        ]))->assertOk()->assertSee('FILTER-LATE')->assertDontSee('FILTER-PRICE');
+
+        for ($i = 0; $i < 21; $i++) {
+            $this->makeProforma([
+                'number' => 'PAGE-'.str_pad((string) $i, 2, '0', STR_PAD_LEFT),
+                'customer_name' => 'صفحه‌بندی',
+            ]);
+        }
+        $this->get(route('proformas.index', ['q' => 'صفحه‌بندی']))
+            ->assertOk()
+            ->assertSee('q=%D8%B5%D9%81%D8%AD%D9%87%E2%80%8C%D8%A8%D9%86%D8%AF%DB%8C', false);
+    }
+
+    public function test_manual_validation_and_xss_safe_customer_and_note_rendering(): void
+    {
+        $operator = $this->operator(['proformas.view', 'proformas.manual']);
+
+        $this->actingAs($operator)->postJson(route('proformas.store'), [
+            'fiscal_year' => 'bad',
+            'number' => '',
+            'customer_name' => '',
+        ])->assertUnprocessable()
+            ->assertJsonPath('data.errors.fiscal_year.0', 'سال مالی باید عدد صحیح باشد.')
+            ->assertJsonPath('data.errors.number.0', 'وارد کردن شمارهٔ پیش‌فاکتور الزامی است.')
+            ->assertJsonPath('data.errors.customer_name.0', 'مشتری را از فهرست انتخاب کنید یا نام/موبایل را دستی وارد کنید.');
+
+        $response = $this->actingAs($operator)->postJson(route('proformas.store'), [
+            'fiscal_year' => 1405,
+            'number' => 'XSS-TEST-1',
+            'customer_name' => '<script>alert(1)</script>',
+            'customer_mobile' => '09120000000',
+            'total_before_discount' => 125000,
+            'note' => '<img src=x onerror=alert(1)>',
+        ])->assertCreated();
+
+        $proforma = Proforma::findOrFail($response->json('data.id'));
+        $this->actingAs($operator)->get(route('proformas.show', $proforma))
+            ->assertOk()
+            ->assertSee('&lt;script&gt;alert(1)&lt;/script&gt;', false)
+            ->assertSee('&lt;img src=x onerror=alert(1)&gt;', false)
+            ->assertDontSee('<script>alert(1)</script>', false)
+            ->assertDontSee('<img src=x onerror=alert(1)>', false);
+
+        $this->assertSame('proforma_created', ActivityLog::query()->where('subject_id', $proforma->id)->firstOrFail()->action);
+    }
+
+    public function test_site_and_sekan_rows_only_accept_schedule_updates_and_keep_accounting_fields_unchanged(): void
+    {
+        $operator = $this->operator(['proformas.view', 'proformas.schedule', 'proformas.manual']);
+        $proforma = $this->makeProforma([
+            'source' => Proforma::SOURCE_SITE,
+            'number' => 'SITE-READONLY',
+            'external_id' => 'site-external-55',
+            'total_before_discount' => 900000,
+        ]);
+        $dueAt = now()->addDay()->format('Y-m-d\TH:i');
+
+        $this->actingAs($operator)->patchJson(route('proformas.schedule', $proforma), [
+            'due_at' => $dueAt,
+            'note' => 'مهلت اصلاح‌شده',
+            'number' => 'CHANGED',
+            'fiscal_year' => 1404,
+            'total_before_discount' => 1,
+            'external_id' => 'changed',
+            'source' => Proforma::SOURCE_MANUAL,
+        ])->assertOk();
+
+        $fresh = $proforma->fresh();
+        $this->assertSame('SITE-READONLY', $fresh->number);
+        $this->assertSame(1405, $fresh->fiscal_year);
+        $this->assertSame(900000, $fresh->total_before_discount);
+        $this->assertSame('site-external-55', $fresh->external_id);
+        $this->assertSame(Proforma::SOURCE_SITE, $fresh->source);
+        $this->assertSame('مهلت اصلاح‌شده', $fresh->note);
+        $this->assertNotNull($fresh->due_at);
+        $this->actingAs($operator)->get(route('proformas.edit', $proforma))->assertForbidden();
+        $this->actingAs($operator)->patchJson(route('proformas.update', $proforma), [])->assertForbidden();
+    }
+
+    public function test_menu_catalog_navigation_and_palette_expose_shared_proforma_items(): void
+    {
+        $agent = User::factory()->agent()->create(['custom_role_id' => null]);
+        $admin = User::factory()->admin()->create(['custom_role_id' => null]);
+        $catalog = MenuCatalog::all();
+        $this->assertSame('proformas.view', $catalog['proformas.dashboard']['permission']);
+        $this->assertSame('shared', $catalog['proformas.list']['panel']);
+
+        $tree = MenuCatalog::defaultTree();
+        $this->assertSame('پیش‌فاکتور و ارسال', $tree[1]['label']);
+        $this->assertCount(2, $tree[1]['children']);
+
+        foreach ([$agent, $admin] as $user) {
+            $paletteUrls = collect(Navigation::paletteFor($user))->pluck('url')->all();
+            $this->assertContains(route('proformas.dashboard'), $paletteUrls);
+            $this->assertContains(route('proformas.index'), $paletteUrls);
+            $labels = collect(Navigation::groupsFor($user))->pluck('label')->all();
+            $this->assertContains('پیش‌فاکتور و ارسال', $labels);
+        }
+    }
+
+    private function operator(array $permissions): User
+    {
+        $role = CustomRole::create([
+            'name' => 'اپراتور پیش‌فاکتور '.(++self::$numberSequence),
+            'slug' => 'proforma-operator-'.self::$numberSequence,
+            'base_role' => 'agent',
+            'permissions' => $permissions,
+            'is_active' => true,
+        ]);
+
+        return User::factory()->agent()->create(['custom_role_id' => $role->id]);
+    }
+
+    private function makeProforma(array $overrides = []): Proforma
+    {
+        $sequence = ++self::$numberSequence;
+
+        return Proforma::create(array_merge([
+            'fiscal_year' => 1405,
+            'number' => 'UI-'.str_pad((string) $sequence, 6, '0', STR_PAD_LEFT),
+            'source' => Proforma::SOURCE_MANUAL,
+            'registered_at' => now(),
+        ], $overrides));
+    }
+}

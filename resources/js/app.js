@@ -26,6 +26,8 @@ import roleManager from './components/roleManager';
 import menuBuilder from './components/menuBuilder';
 import adminSurveys from './components/adminSurveys';
 import agentSurvey from './components/agentSurvey';
+import proformaForm from './components/proformaForm';
+import proformaDetail from './components/proformaDetail';
 
 // ── Axios ─────────────────────────────────────────────────────────
 window.axios = axios;
@@ -72,6 +74,8 @@ Alpine.data('roleManager', roleManager);
 Alpine.data('menuBuilder', menuBuilder);
 Alpine.data('adminSurveys', adminSurveys);
 Alpine.data('agentSurvey', agentSurvey);
+Alpine.data('proformaForm', proformaForm);
+Alpine.data('proformaDetail', proformaDetail);
 
 /**
  * x-digits روی input: ارقام فارسی/عربی را هنگام تایپ به لاتین تبدیل می‌کند

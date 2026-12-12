@@ -67,6 +67,14 @@ function errorBody(error) {
 
     const { status, data } = error.response;
 
+    if (data && typeof data === 'object' && data.errors) {
+        return {
+            ok: false,
+            message: data.message || FALLBACKS.server,
+            data: { errors: data.errors },
+        };
+    }
+
     if (data && typeof data === 'object' && 'ok' in data) {
         return { ok: false, message: data.message || FALLBACKS.server, data: data.data ?? null };
     }

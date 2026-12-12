@@ -8,9 +8,9 @@ use App\Http\Controllers\Admin\DistributionController;
 use App\Http\Controllers\Admin\FollowupCalendarController as AdminFollowupCalendarController;
 use App\Http\Controllers\Admin\ImportController;
 use App\Http\Controllers\Admin\ManualCustomerController;
+use App\Http\Controllers\Admin\MenuLayoutController;
 use App\Http\Controllers\Admin\MessageLogController;
 use App\Http\Controllers\Admin\MessageTemplateController;
-use App\Http\Controllers\Admin\MenuLayoutController;
 use App\Http\Controllers\Admin\ReportController;
 use App\Http\Controllers\Admin\RoleController;
 use App\Http\Controllers\Admin\SettingController;
@@ -30,6 +30,7 @@ use App\Http\Controllers\Agent\SiteIssueController as AgentSiteIssueController;
 use App\Http\Controllers\Agent\SurveyController as AgentSurveyController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\ProformaController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('guest')->group(function () {
@@ -44,6 +45,40 @@ Route::middleware(['auth', 'active', 'custom-role-active'])->group(function () {
     Route::post('/logout', [LoginController::class, 'destroy'])->name('logout');
     Route::redirect('/', '/dashboard');
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
+
+    // ── پیش‌فاکتور و ارسال (بدون محدودیت role؛ کنترل دسترسی فقط با permission) ──
+    Route::prefix('proformas')->name('proformas.')->group(function () {
+        Route::middleware('permission:proformas.view')->group(function () {
+            Route::get('/', [ProformaController::class, 'dashboard'])->name('dashboard');
+            Route::get('/list', [ProformaController::class, 'index'])->name('index');
+            Route::get('/{proforma}', [ProformaController::class, 'show'])->whereNumber('proforma')->name('show');
+        });
+
+        Route::middleware('permission:proformas.manual')->group(function () {
+            Route::get('/create', [ProformaController::class, 'create'])->name('create');
+            Route::get('/customers/search', [ProformaController::class, 'searchCustomers'])->name('customers.search');
+            Route::post('/', [ProformaController::class, 'store'])->name('store');
+            Route::get('/{proforma}/edit', [ProformaController::class, 'edit'])->whereNumber('proforma')->name('edit');
+            Route::patch('/{proforma}', [ProformaController::class, 'update'])->whereNumber('proforma')->name('update');
+        });
+
+        Route::middleware('permission:proformas.schedule')->group(function () {
+            Route::patch('/{proforma}/schedule', [ProformaController::class, 'schedule'])->whereNumber('proforma')->name('schedule');
+        });
+
+        Route::middleware('permission:proformas.stamp')->group(function () {
+            Route::post('/{proforma}/warehouse', [ProformaController::class, 'sendToWarehouse'])->whereNumber('proforma')->name('warehouse');
+            Route::post('/{proforma}/sent', [ProformaController::class, 'markSent'])->whereNumber('proforma')->name('sent');
+        });
+
+        Route::middleware('permission:proformas.cancel')->group(function () {
+            Route::post('/{proforma}/cancel', [ProformaController::class, 'cancel'])->whereNumber('proforma')->name('cancel');
+        });
+
+        Route::middleware('permission:proformas.revert')->group(function () {
+            Route::post('/{proforma}/revert', [ProformaController::class, 'revert'])->whereNumber('proforma')->name('revert');
+        });
+    });
 
     // ── کارشناس ──────────────────────────────────────────────
     Route::middleware('role:agent')->prefix('agent')->name('agent.')->group(function () {

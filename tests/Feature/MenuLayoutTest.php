@@ -8,6 +8,7 @@ use App\Models\MenuLayout;
 use App\Models\User;
 use App\Services\MenuLayoutResolver;
 use App\Services\MenuLayoutValidator;
+use App\Support\Navigation;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
@@ -280,8 +281,8 @@ class MenuLayoutTest extends TestCase
         $response->assertOk()
             ->assertJsonPath('data.has_saved_layout', false)
             ->assertJsonPath('data.scope.key', 'global');
-        $this->assertCount(24, $response->json('data.catalog'));
-        $response->assertJsonPath('data.catalog.18.key', 'admin.menus.builder');
+        $this->assertCount(26, $response->json('data.catalog'));
+        $response->assertJsonPath('data.catalog.20.key', 'admin.menus.builder');
 
         $tree = $response->json('data.layout');
         $this->assertNotEmpty($tree);
@@ -294,7 +295,7 @@ class MenuLayoutTest extends TestCase
         $this->assertStringContainsString('منوی سایدبار', $html);
         $this->assertStringContainsString('h-4 w-4', $html);
         $this->assertNotContains(route('admin.menus.builder'), array_column(
-            \App\Support\Navigation::paletteFor($admin),
+            Navigation::paletteFor($admin),
             'url',
         ));
     }

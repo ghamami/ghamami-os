@@ -23,6 +23,8 @@ final class MenuCatalog
             'agent.surveys' => self::target('ui.nav.surveys', 'clipboard', 'agent.surveys', 'surveys.participate', 'agent', ['agent.surveys*']),
             'agent.issues' => self::target('ui.nav.site_issue_report', 'exclamation', 'agent.issues', 'issues.report', 'agent', ['agent.issues*']),
             'agent.leaderboard' => self::target('ui.nav.leaderboard', 'trophy', 'agent.leaderboard', 'leaderboard.view', 'agent'),
+            'proformas.dashboard' => self::target('ui.nav.proformas_dashboard', 'chart', 'proformas.dashboard', 'proformas.view', 'shared', ['proformas.*']),
+            'proformas.list' => self::target('ui.nav.proformas_list', 'document', 'proformas.index', 'proformas.view', 'shared', ['proformas.index']),
             'admin.distribution' => self::target('ui.nav.distribution', 'shuffle', 'admin.distribution', 'distribution.manage', 'admin'),
             'admin.imports' => self::target('ui.nav.imports', 'upload', 'admin.imports', 'imports.run', 'admin', ['admin.imports*']),
             'admin.followups' => self::target('ui.nav.followup_calendar', 'calendar', 'admin.followups', 'followups.view_all', 'admin', ['admin.followups*']),
@@ -61,6 +63,10 @@ final class MenuCatalog
     {
         return [
             self::link('agent.dashboard'),
+            self::accordion('proformas', 'پیش‌فاکتور و ارسال', 'document', [
+                self::link('proformas.dashboard'),
+                self::link('proformas.list'),
+            ]),
             self::accordion('agent-customers', 'مدیریت مشتری (کارشناس)', 'users', [
                 self::link('agent.customers'),
                 self::link('agent.pool'),
@@ -127,8 +133,8 @@ final class MenuCatalog
     }
 
     /**
-     * @param array<int, string> $match
-     * @param array<int, string> $roles
+     * @param  array<int, string>  $match
+     * @param  array<int, string>  $roles
      * @return array{label: string, icon: string, route: string, permission: ?string, roles: array<int, string>, panel: string, match?: string}
      */
     private static function target(
