@@ -65,6 +65,11 @@ class Customer extends Model
         return $this->hasMany(MessageLog::class);
     }
 
+    public function proformas(): HasMany
+    {
+        return $this->hasMany(Proforma::class);
+    }
+
     public function callLogs(): HasMany
     {
         return $this->hasMany(CallLog::class);

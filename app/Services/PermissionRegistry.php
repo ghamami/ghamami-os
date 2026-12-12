@@ -36,6 +36,14 @@ final class PermissionRegistry
             'users.manage' => ['label' => 'مدیریت کاربران (مدیر)', 'group' => 'ابزار و مدیریت'],
             'roles.manage' => ['label' => 'مدیریت نقش‌ها و دسترسی‌ها (مدیر)', 'group' => 'ابزار و مدیریت'],
             'menus.manage' => ['label' => 'مدیریت منوی سایدبار (مدیر)', 'group' => 'ابزار و مدیریت'],
+            'proformas.view' => ['label' => 'مشاهدهٔ پیش‌فاکتورها', 'group' => 'پیش‌فاکتور و ارسال'],
+            'proformas.schedule' => ['label' => 'زمان‌بندی پیش‌فاکتور', 'group' => 'پیش‌فاکتور و ارسال'],
+            'proformas.stamp' => ['label' => 'ثبت ارسال پیش‌فاکتور', 'group' => 'پیش‌فاکتور و ارسال'],
+            'proformas.cancel' => ['label' => 'لغو پیش‌فاکتور', 'group' => 'پیش‌فاکتور و ارسال'],
+            'proformas.manual' => ['label' => 'ثبت دستی پیش‌فاکتور', 'group' => 'پیش‌فاکتور و ارسال'],
+            'proformas.revert' => ['label' => 'بازگردانی وضعیت پیش‌فاکتور', 'group' => 'پیش‌فاکتور و ارسال'],
+            'proformas.reports' => ['label' => 'گزارش‌های پیش‌فاکتور', 'group' => 'پیش‌فاکتور و ارسال'],
+            'proformas.settings' => ['label' => 'تنظیمات پیش‌فاکتور', 'group' => 'پیش‌فاکتور و ارسال'],
             'statuses.manage' => ['label' => 'مدیریت وضعیت‌ها (مدیر)', 'group' => 'ابزار و مدیریت'],
             'templates.manage' => ['label' => 'مدیریت قالب‌های پیامک (مدیر)', 'group' => 'ابزار و مدیریت'],
             'settings.manage' => ['label' => 'مدیریت تنظیمات سیستم (مدیر)', 'group' => 'ابزار و مدیریت'],
@@ -55,6 +63,7 @@ final class PermissionRegistry
             'surveys.participate',
             'issues.report',
             'leaderboard.view',
+            'proformas.view',
         ];
     }
 }

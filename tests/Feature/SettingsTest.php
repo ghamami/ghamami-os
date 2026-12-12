@@ -79,6 +79,7 @@ class SettingsTest extends TestCase
             ->putJson(route('admin.settings.update'), $this->payload())
             ->assertForbidden();
 
-        $this->assertSame(0, Setting::count());
+        $this->assertSame(3, Setting::count());
+        $this->assertSame('3', Setting::find('proformas.price_valid_hours')->value);
     }
 }

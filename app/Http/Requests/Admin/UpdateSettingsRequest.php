@@ -13,7 +13,7 @@ class UpdateSettingsRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
-        foreach (['shop_url', 'sms_unsubscribe_suffix', 'sms_currency'] as $field) {
+        foreach (['shop_url', 'sms_unsubscribe_suffix', 'sms_currency', 'proformas.display_unit'] as $field) {
             if (is_string($this->input($field))) {
                 $this->merge([$field => trim($this->input($field))]);
             }
@@ -32,6 +32,9 @@ class UpdateSettingsRequest extends FormRequest
             'messaging_batch_max' => ['required', 'integer', 'min:1', 'max:1000'],
             'sms_price_per_part' => ['nullable', 'integer', 'min:0', 'max:1000000'],
             'sms_currency' => ['nullable', 'string', 'max:20'],
+            'proformas.price_valid_hours' => ['sometimes', 'integer', 'min:1', 'max:720'],
+            'proformas.due_soon_minutes' => ['sometimes', 'integer', 'min:1', 'max:10080'],
+            'proformas.display_unit' => ['sometimes', 'in:rial,toman'],
         ];
     }
 
@@ -47,6 +50,9 @@ class UpdateSettingsRequest extends FormRequest
             'messaging_batch_max' => __('settings.fields.messaging_batch_max'),
             'sms_price_per_part' => __('settings.fields.sms_price_per_part'),
             'sms_currency' => __('settings.fields.sms_currency'),
+            'proformas.price_valid_hours' => 'مدت اعتبار قیمت',
+            'proformas.due_soon_minutes' => 'مهلت نزدیک به سررسید',
+            'proformas.display_unit' => 'واحد نمایش مبلغ',
         ];
     }
 }

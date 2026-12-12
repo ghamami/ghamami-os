@@ -35,6 +35,9 @@ final class AppSettings
             'messaging_batch_max' => ['config' => 'messaging.batch_max', 'type' => 'int'],
             'sms_price_per_part' => ['config' => 'messaging.sms.price_per_part', 'type' => 'int'],
             'sms_currency' => ['config' => 'messaging.sms.currency', 'type' => 'string'],
+            'proformas.price_valid_hours' => ['config' => 'proformas.price_valid_hours', 'type' => 'int'],
+            'proformas.due_soon_minutes' => ['config' => 'proformas.due_soon_minutes', 'type' => 'int'],
+            'proformas.display_unit' => ['config' => 'proformas.display_unit', 'type' => 'string'],
         ];
     }
 
@@ -66,11 +69,13 @@ final class AppSettings
 
         DB::transaction(function () use ($values, $defs, $before, $by, &$changed) {
             foreach ($defs as $key => $meta) {
-                if (! array_key_exists($key, $values)) {
+                $missing = new \stdClass;
+                $value = array_key_exists($key, $values) ? $values[$key] : data_get($values, $key, $missing);
+                if ($value === $missing) {
                     continue;
                 }
 
-                $casted = $this->cast($values[$key], $meta['type']);
+                $casted = $this->cast($value, $meta['type']);
 
                 Setting::query()->updateOrCreate(
                     ['key' => $key],
