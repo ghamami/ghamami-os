@@ -87,6 +87,10 @@ class User extends Authenticatable
 
     public function hasPermission(string $permission): bool
     {
+        if ($permission === 'menus.manage' && ! $this->isAdmin()) {
+            return false;
+        }
+
         $roleModel = null;
 
         if ($this->custom_role_id !== null) {

@@ -10,6 +10,7 @@ use App\Http\Controllers\Admin\ImportController;
 use App\Http\Controllers\Admin\ManualCustomerController;
 use App\Http\Controllers\Admin\MessageLogController;
 use App\Http\Controllers\Admin\MessageTemplateController;
+use App\Http\Controllers\Admin\MenuLayoutController;
 use App\Http\Controllers\Admin\ReportController;
 use App\Http\Controllers\Admin\RoleController;
 use App\Http\Controllers\Admin\SettingController;
@@ -196,4 +197,11 @@ Route::middleware(['auth', 'active', 'custom-role-active'])->group(function () {
             Route::view('ui-kit', 'ui-kit')->name('ui-kit');
         }
     });
+});
+
+// این مسیر عمداً بیرون از middleware احراز هویت عمومی است تا مهمان هم ۴۰۳ بگیرد.
+Route::middleware('permission:menus.manage')->prefix('admin')->name('admin.')->group(function () {
+    Route::get('menus', [MenuLayoutController::class, 'index'])->name('menus');
+    Route::put('menus', [MenuLayoutController::class, 'update'])->name('menus.update');
+    Route::delete('menus', [MenuLayoutController::class, 'destroy'])->name('menus.destroy');
 });

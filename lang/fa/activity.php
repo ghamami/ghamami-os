@@ -54,6 +54,8 @@ return [
         'user_deactivated' => 'غیرفعال‌سازی کاربر',
         'user_role_changed' => 'تغییر نقش کاربر',
         'security_lockout_blocked' => 'جلوگیری امنیتی از قفل‌شدن مدیران',
+        'menu_layout_updated' => 'ویرایش چیدمان منوی سایدبار',
+        'menu_layout_reset' => 'بازنشانی چیدمان منوی سایدبار',
     ],
 
     'details' => [

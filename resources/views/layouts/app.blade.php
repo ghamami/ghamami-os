@@ -11,7 +11,7 @@
 <body class="min-h-full" x-data="{ sidebarOpen: false }" x-on:keydown.escape.window="sidebarOpen = false">
     @php
         $user = auth()->user();
-        $navGroups = \App\Support\Navigation::groupsFor($user);
+        $navGroups = app(\App\Services\MenuLayoutResolver::class)->resolve($user);
         $palette = \App\Support\Navigation::paletteFor($user);
     @endphp
 

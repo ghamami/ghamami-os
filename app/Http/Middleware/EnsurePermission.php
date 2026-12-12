@@ -14,6 +14,12 @@ class EnsurePermission
         $user = $request->user();
 
         if (! $user) {
+            if ($permission === 'menus.manage') {
+                return $request->expectsJson()
+                    ? ApiResponse::fail(__('ui.errors.forbidden'), 403)
+                    : abort(403, __('ui.errors.forbidden'));
+            }
+
             return $request->expectsJson()
                 ? ApiResponse::fail(__('ui.errors.unauthenticated'), 401)
                 : redirect()->route('login');

@@ -35,6 +35,7 @@ final class PermissionRegistry
             'logs.activities' => ['label' => 'مشاهده لاگ فعالیت‌ها (مدیر)', 'group' => 'ابزار و مدیریت'],
             'users.manage' => ['label' => 'مدیریت کاربران (مدیر)', 'group' => 'ابزار و مدیریت'],
             'roles.manage' => ['label' => 'مدیریت نقش‌ها و دسترسی‌ها (مدیر)', 'group' => 'ابزار و مدیریت'],
+            'menus.manage' => ['label' => 'مدیریت منوی سایدبار (مدیر)', 'group' => 'ابزار و مدیریت'],
             'statuses.manage' => ['label' => 'مدیریت وضعیت‌ها (مدیر)', 'group' => 'ابزار و مدیریت'],
             'templates.manage' => ['label' => 'مدیریت قالب‌های پیامک (مدیر)', 'group' => 'ابزار و مدیریت'],
             'settings.manage' => ['label' => 'مدیریت تنظیمات سیستم (مدیر)', 'group' => 'ابزار و مدیریت'],
