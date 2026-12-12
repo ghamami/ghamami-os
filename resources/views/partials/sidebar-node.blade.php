@@ -39,8 +39,7 @@
             <span class="flex-1 truncate text-start">{{ $node['label'] }}</span>
             <x-icon
                 name="chevron-down"
-                :class="$depth === 0 ? 'h-4 w-4' : 'h-3.5 w-3.5'"
-                class="shrink-0 text-gray-400 transition-transform duration-200"
+                :class="($depth === 0 ? 'h-4 w-4' : 'h-3.5 w-3.5').' shrink-0 text-gray-400 transition-transform duration-200'"
                 ::class="open ? 'rotate-180 text-indigo-600' : ''"
             />
         </button>

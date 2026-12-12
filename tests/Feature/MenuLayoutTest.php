@@ -228,6 +228,38 @@ class MenuLayoutTest extends TestCase
         $this->actingAs($agent)->get(route('admin.users'))->assertForbidden();
     }
 
+    public function test_default_agent_sidebar_renders_sized_icons_labels_and_active_state(): void
+    {
+        $agent = User::factory()->agent()->create();
+
+        $response = $this->actingAs($agent)->get(route('agent.customers'))->assertOk();
+
+        $response->assertSee('h-5 w-5 shrink-0 text-indigo-600', false);
+        $response->assertSee('h-4 w-4 shrink-0 text-gray-400 transition-transform duration-200', false);
+        $response->assertSee('داشبورد', false);
+        $response->assertSee('مدیریت مشتری (کارشناس)', false);
+        $response->assertSee('مشتریان من', false);
+        $response->assertSee('aria-current="page"', false);
+        $response->assertSee('x-data="{ open: true }"', false);
+        $response->assertSee('x-on:click="open = !open"', false);
+    }
+
+    public function test_default_admin_sidebar_renders_sized_icons_labels_and_active_state(): void
+    {
+        $admin = User::factory()->admin()->create(['custom_role_id' => null]);
+
+        $response = $this->actingAs($admin)->get(route('admin.users'))->assertOk();
+
+        $response->assertSee('h-5 w-5 shrink-0 text-indigo-600', false);
+        $response->assertSee('h-3.5 w-3.5 shrink-0 text-gray-400 transition-transform duration-200', false);
+        $response->assertSee('مدیریت مشتری (مدیر)', false);
+        $response->assertSee('مدیریت', false);
+        $response->assertSee('کاربران', false);
+        $response->assertSee('aria-current="page"', false);
+        $response->assertSee('x-data="{ open: true }"', false);
+        $response->assertSee('x-on:click="open = !open"', false);
+    }
+
     /** @param array<int, array<string, mixed>> $children */
     private function group(string $key, string $label, array $children): array
     {
