@@ -32,6 +32,7 @@ final class MenuCatalog
             'admin.surveys' => self::target('ui.nav.surveys', 'clipboard', 'admin.surveys', 'surveys.manage', 'admin'),
             'admin.users' => self::target('ui.nav.users', 'user-cog', 'admin.users', 'users.manage', 'admin', ['admin.users*']),
             'admin.roles' => self::target('ui.nav.roles', 'tag', 'admin.roles', 'roles.manage', 'admin', ['admin.roles*']),
+            'admin.menus.builder' => self::target('ui.nav.menus', 'menu', 'admin.menus.builder', 'menus.manage', 'admin', ['admin.menus.builder']),
             'admin.statuses' => self::target('ui.nav.statuses', 'tag', 'admin.statuses', 'statuses.manage', 'admin', ['admin.statuses*']),
             'admin.templates' => self::target('ui.nav.templates', 'chat', 'admin.templates', 'templates.manage', 'admin', ['admin.templates*']),
             'admin.settings' => self::target('ui.nav.settings', 'cog', 'admin.settings', 'settings.manage', 'admin'),
@@ -44,7 +45,7 @@ final class MenuCatalog
     public static function icons(): array
     {
         return [
-            'home', 'users', 'user-cog', 'inbox', 'calendar', 'trophy', 'send',
+            'home', 'users', 'user-cog', 'inbox', 'calendar', 'trophy', 'send', 'menu',
             'chart', 'cog', 'upload', 'shuffle', 'document', 'clipboard', 'tag',
             'chat', 'exclamation', 'phone', 'info',
         ];
@@ -53,6 +54,66 @@ final class MenuCatalog
     public static function find(string $key): ?array
     {
         return self::all()[$key] ?? null;
+    }
+
+    /** @return array<int, array<string, mixed>> */
+    public static function defaultTree(): array
+    {
+        return [
+            self::link('agent.dashboard'),
+            self::accordion('agent-customers', 'مدیریت مشتری (کارشناس)', 'users', [
+                self::link('agent.customers'),
+                self::link('agent.pool'),
+                self::link('agent.followups'),
+                self::link('agent.bulk'),
+                self::link('agent.messages.logs'),
+                self::link('agent.surveys'),
+                self::link('agent.issues'),
+                self::link('agent.leaderboard'),
+            ]),
+            self::accordion('admin-customers', 'مدیریت مشتری (مدیر)', 'users', [
+                self::accordion('tools', 'ابزار', 'cog', [
+                    self::link('admin.distribution'),
+                    self::link('admin.imports'),
+                    self::link('admin.followups'),
+                    self::link('admin.reports'),
+                ]),
+                self::accordion('manage', 'مدیریت', 'user-cog', [
+                    self::link('admin.customers'),
+                    self::link('admin.issues'),
+                    self::link('admin.surveys'),
+                    self::link('admin.users'),
+                    self::link('admin.roles'),
+                    self::link('admin.menus.builder'),
+                    self::link('admin.statuses'),
+                    self::link('admin.templates'),
+                    self::link('admin.settings'),
+                ]),
+                self::accordion('logs', 'لاگ‌ها', 'clipboard', [
+                    self::link('admin.logs.messages'),
+                    self::link('admin.logs.activities'),
+                ]),
+            ]),
+        ];
+    }
+
+    /** @return array{type: string, catalog_key: string, hidden: bool} */
+    private static function link(string $key): array
+    {
+        return ['type' => 'link', 'catalog_key' => $key, 'hidden' => false];
+    }
+
+    /** @param array<int, array<string, mixed>> $children */
+    private static function accordion(string $key, string $label, string $icon, array $children): array
+    {
+        return [
+            'type' => 'accordion',
+            'key' => $key,
+            'label' => $label,
+            'icon' => $icon,
+            'hidden' => false,
+            'children' => $children,
+        ];
     }
 
     /** @param array<string, mixed> $target */

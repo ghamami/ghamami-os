@@ -8,6 +8,13 @@
     updateUrlTemplate: @js($updateUrlTemplate ?? ''),
     assignUserUrl: @js($assignUserUrl ?? ''),
 })" class="space-y-6">
+    <nav class="flex flex-wrap gap-2 border-b border-slate-200 pb-3" aria-label="بخش‌های مدیریت">
+        <a href="{{ route('admin.roles') }}" aria-current="page" class="rounded-lg bg-[#0F2942] px-3 py-2 text-sm font-medium text-white">نقش‌ها و دسترسی‌ها</a>
+        @if (auth()->user()->hasPermission('menus.manage'))
+            <a href="{{ route('admin.menus.builder') }}" class="rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-[#0F2942]">منوی سایدبار</a>
+        @endif
+    </nav>
+
     <div class="flex items-center justify-between">
         <div>
             <h1 class="text-xl font-bold text-[#0F2942]">مدیریت نقش‌ها و دسترسی‌ها</h1>

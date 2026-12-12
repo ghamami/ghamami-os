@@ -59,10 +59,8 @@ class MenuLayoutTest extends TestCase
             'scope_key' => 'role:agent',
             'tree' => [$this->link('agent.pool')],
         ]);
-        $this->assertSame(
-            [route('agent.pool')],
-            $this->links(app(MenuLayoutResolver::class)->resolve($baseAgent)),
-        );
+        $this->assertContains(route('agent.customers'), $this->links(app(MenuLayoutResolver::class)->resolve($baseAgent)));
+        $this->assertContains(route('agent.pool'), $this->links(app(MenuLayoutResolver::class)->resolve($baseAgent)));
     }
 
     public function test_permission_filter_removes_unavailable_links_and_empty_accordions_and_falls_back_to_default(): void
@@ -258,6 +256,72 @@ class MenuLayoutTest extends TestCase
         $response->assertSee('aria-current="page"', false);
         $response->assertSee('x-data="{ open: true }"', false);
         $response->assertSee('x-on:click="open = !open"', false);
+        $response->assertSee('منوی سایدبار', false);
+    }
+
+    public function test_builder_loads_editable_default_tree_and_preserves_catalog_and_palette_separation(): void
+    {
+        $admin = User::factory()->admin()->create(['custom_role_id' => null]);
+
+        $this->actingAs($admin)->get(route('admin.menus.builder'))
+            ->assertOk()
+            ->assertSee('سازندهٔ منوی سایدبار')
+            ->assertSee('پیش‌نمایش زنده');
+        $this->actingAs($admin)->get(route('admin.roles'))
+            ->assertOk()
+            ->assertSee(route('admin.menus.builder'), false)
+            ->assertSee('منوی سایدبار', false);
+        $this->actingAs($admin)->get(route('admin.users'))
+            ->assertOk()
+            ->assertSee('چیدمان منو', false)
+            ->assertSee('scope_type=user&amp;scope_id='.$admin->id, false);
+
+        $response = $this->actingAs($admin)->getJson(route('admin.menus'));
+        $response->assertOk()
+            ->assertJsonPath('data.has_saved_layout', false)
+            ->assertJsonPath('data.scope.key', 'global');
+        $this->assertCount(24, $response->json('data.catalog'));
+        $response->assertJsonPath('data.catalog.18.key', 'admin.menus.builder');
+
+        $tree = $response->json('data.layout');
+        $this->assertNotEmpty($tree);
+        $preview = $this->actingAs($admin)->postJson(route('admin.menus.preview'), [
+            'scope_type' => 'global',
+            'tree' => $tree,
+        ])->assertOk();
+        $html = $preview->json('data.html');
+        $this->assertStringContainsString('مدیریت مشتری (مدیر)', $html);
+        $this->assertStringContainsString('منوی سایدبار', $html);
+        $this->assertStringContainsString('h-4 w-4', $html);
+        $this->assertNotContains(route('admin.menus.builder'), array_column(
+            \App\Support\Navigation::paletteFor($admin),
+            'url',
+        ));
+    }
+
+    public function test_legacy_roles_cannot_be_selected_as_role_scopes_and_user_layouts_still_work(): void
+    {
+        $admin = User::factory()->admin()->create(['custom_role_id' => null]);
+        $agent = User::factory()->agent()->create(['custom_role_id' => null]);
+
+        $this->actingAs($admin)->getJson(route('admin.menus', [
+            'scope_type' => 'role',
+            'scope_id' => 'legacy-agent',
+        ]))->assertUnprocessable();
+
+        MenuLayout::query()->create([
+            'scope_type' => 'role',
+            'scope_id' => null,
+            'scope_key' => 'role:agent',
+            'tree' => [$this->link('agent.pool')],
+        ]);
+        $this->assertContains(route('agent.customers'), $this->links(app(MenuLayoutResolver::class)->resolve($agent)));
+
+        $this->layout('user', $agent->id, [$this->link('agent.pool')]);
+        $this->assertSame(
+            [route('agent.pool')],
+            $this->links(app(MenuLayoutResolver::class)->resolve($agent)),
+        );
     }
 
     /** @param array<int, array<string, mixed>> $children */

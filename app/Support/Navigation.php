@@ -29,7 +29,33 @@ final class Navigation
 
         $raw = array_merge(...$structures);
 
-        return self::hydrate($raw, $user);
+        $groups = self::hydrate($raw, $user);
+        if ($user->hasPermission('menus.manage')) {
+            self::appendMenuBuilder($groups);
+        }
+
+        return $groups;
+    }
+
+    /** @param array<int, array<string, mixed>> $nodes */
+    private static function appendMenuBuilder(array &$nodes): void
+    {
+        foreach ($nodes as &$node) {
+            if (($node['type'] ?? null) !== 'accordion') {
+                continue;
+            }
+            if ($node['label'] === __('ui.nav.group_manage')) {
+                $node['children'][] = [
+                    'type' => 'item',
+                    'label' => __('ui.nav.menus'),
+                    'icon' => 'menu',
+                    'url' => route('admin.menus.builder'),
+                    'active' => request()->routeIs('admin.menus.builder'),
+                ];
+                return;
+            }
+            self::appendMenuBuilder($node['children']);
+        }
     }
 
     /** لیست تخت برای پالت جستجو */
@@ -140,6 +166,7 @@ final class Navigation
             'reports.view',
             'users.manage',
             'roles.manage',
+            'menus.manage',
             'statuses.manage',
             'templates.manage',
             'settings.manage',

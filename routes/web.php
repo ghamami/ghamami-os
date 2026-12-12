@@ -201,7 +201,9 @@ Route::middleware(['auth', 'active', 'custom-role-active'])->group(function () {
 
 // این مسیر عمداً بیرون از middleware احراز هویت عمومی است تا مهمان هم ۴۰۳ بگیرد.
 Route::middleware('permission:menus.manage')->prefix('admin')->name('admin.')->group(function () {
+    Route::get('menu-builder', [MenuLayoutController::class, 'builder'])->name('menus.builder');
     Route::get('menus', [MenuLayoutController::class, 'index'])->name('menus');
+    Route::post('menus/preview', [MenuLayoutController::class, 'preview'])->name('menus.preview');
     Route::put('menus', [MenuLayoutController::class, 'update'])->name('menus.update');
     Route::delete('menus', [MenuLayoutController::class, 'destroy'])->name('menus.destroy');
 });

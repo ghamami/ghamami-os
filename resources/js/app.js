@@ -1,5 +1,7 @@
 import Alpine from 'alpinejs';
 import axios from 'axios';
+import Collapse from '@alpinejs/collapse';
+import Sort from '@alpinejs/sort';
 
 import { faDigits, enDigits, normalizeText } from './digits';
 import { api } from './api';
@@ -21,6 +23,7 @@ import siteIssueReporter from './components/siteIssueReporter';
 import adminSiteIssues from './components/adminSiteIssues';
 import jalaliPicker from './components/jalaliPicker';
 import roleManager from './components/roleManager';
+import menuBuilder from './components/menuBuilder';
 import adminSurveys from './components/adminSurveys';
 import agentSurvey from './components/agentSurvey';
 
@@ -45,6 +48,8 @@ window.closeModal = (name) =>
 
 // ── Alpine ────────────────────────────────────────────────────────
 window.Alpine = Alpine;
+Alpine.plugin(Collapse);
+Alpine.plugin(Sort);
 
 Alpine.store('toast', toastStore);
 Alpine.data('commandPalette', commandPalette);
@@ -64,6 +69,7 @@ Alpine.data('siteIssueReporter', siteIssueReporter);
 Alpine.data('adminSiteIssues', adminSiteIssues);
 Alpine.data('jalaliPicker', jalaliPicker);
 Alpine.data('roleManager', roleManager);
+Alpine.data('menuBuilder', menuBuilder);
 Alpine.data('adminSurveys', adminSurveys);
 Alpine.data('agentSurvey', agentSurvey);
 

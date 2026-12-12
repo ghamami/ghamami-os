@@ -6,6 +6,8 @@
         "build": "vite build"
     },
     "dependencies": {
+        "@alpinejs/collapse": "^3.17.6",
+        "@alpinejs/sort": "^3.17.6",
         "alpinejs": "^3.14.3",
         "axios": "^1.7.4"
     },

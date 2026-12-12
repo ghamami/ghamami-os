@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Models\CustomRole;
 use App\Models\MenuLayout;
 use App\Models\User;
 use App\Support\MenuCatalog;
@@ -23,10 +22,6 @@ final class MenuLayoutResolver
             $keys[] = 'role:'.$user->custom_role_id;
         }
 
-        if (in_array($user->role, [User::ROLE_ADMIN, User::ROLE_AGENT], true)) {
-            $keys[] = 'role:'.$user->role;
-        }
-
         $keys[] = 'global';
 
         foreach ($keys as $scopeKey) {
@@ -41,6 +36,14 @@ final class MenuLayoutResolver
         }
 
         return Navigation::groupsFor($user);
+    }
+
+    /** @param array<int, mixed> $tree
+     *  @return array<int, array<string, mixed>>
+     */
+    public function resolveTree(array $tree, User $user): array
+    {
+        return $this->resolveNodes($tree, $user);
     }
 
     /**
