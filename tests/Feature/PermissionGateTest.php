@@ -51,6 +51,27 @@ class PermissionGateTest extends TestCase
         $this->assertFalse($legacyAdmin->can('sample.policy-ability'));
     }
 
+    public function test_permission_memo_updates_when_role_changes_during_the_same_request(): void
+    {
+        $firstRole = $this->role('memo-first', ['customers.view_own'], true);
+        $secondRole = $this->role('memo-second', ['customers.view_all'], true);
+        $user = User::factory()->agent()->create(['custom_role_id' => $firstRole->id]);
+
+        $this->assertTrue($user->hasPermission('customers.view_own'));
+        $this->assertTrue($user->relationLoaded('customRole'));
+
+        $user->custom_role_id = $secondRole->id;
+
+        $this->assertFalse($user->hasPermission('customers.view_own'));
+        $this->assertTrue($user->can('customers.view_all'));
+        $this->assertSame($secondRole->id, $user->customRole->id);
+
+        $user->customRole->permissions = ['customers.view_own'];
+
+        $this->assertTrue($user->hasPermission('customers.view_own'));
+        $this->assertFalse($user->can('customers.view_all'));
+    }
+
     private function role(string $slug, array $permissions, bool $isActive): CustomRole
     {
         return CustomRole::create([

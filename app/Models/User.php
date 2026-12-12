@@ -14,6 +14,13 @@ class User extends Authenticatable
 {
     use HasFactory, Notifiable;
 
+    /**
+     * Memoized permission checks for this model instance, invalidated by role state.
+     *
+     * @var array<string, array{signature: string, result: bool}>
+     */
+    private array $permissionMemo = [];
+
     public const ROLE_ADMIN = 'admin';
 
     public const ROLE_AGENT = 'agent';
@@ -80,21 +87,51 @@ class User extends Authenticatable
 
     public function hasPermission(string $permission): bool
     {
-        if (! $this->is_active) {
-            return false;
-        }
+        $roleModel = null;
 
         if ($this->custom_role_id !== null) {
-            $roleModel = $this->relationLoaded('customRole') ? $this->customRole : $this->customRole()->first();
+            if (
+                $this->relationLoaded('customRole')
+                && (int) $this->customRole?->getKey() !== (int) $this->custom_role_id
+            ) {
+                $this->unsetRelation('customRole');
+            }
 
-            return $roleModel?->hasPermission($permission) ?? false;
+            $this->loadMissing('customRole');
+            $roleModel = $this->customRole;
         }
 
-        if ($this->isAdmin()) {
-            return true;
+        $signature = hash('sha256', serialize([
+            (bool) $this->is_active,
+            $this->role,
+            $this->custom_role_id,
+            $roleModel?->getKey(),
+            $roleModel?->is_active,
+            $roleModel?->permissions,
+        ]));
+
+        if (($this->permissionMemo[$permission]['signature'] ?? null) === $signature) {
+            return $this->permissionMemo[$permission]['result'];
         }
 
-        return in_array($permission, PermissionRegistry::defaultAgentPermissions(), true);
+        $result = false;
+
+        if ($this->is_active) {
+            if ($this->custom_role_id !== null) {
+                $result = $roleModel?->hasPermission($permission) ?? false;
+            } elseif ($this->isAdmin()) {
+                $result = true;
+            } else {
+                $result = in_array($permission, PermissionRegistry::defaultAgentPermissions(), true);
+            }
+        }
+
+        $this->permissionMemo[$permission] = [
+            'signature' => $signature,
+            'result' => $result,
+        ];
+
+        return $result;
     }
 
     public function scopeActive(Builder $query): Builder
