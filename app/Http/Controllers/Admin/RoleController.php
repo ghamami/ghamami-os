@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Responses\ApiResponse;
 use App\Models\CustomRole;
 use App\Models\User;
+use App\Services\LockoutGuard;
 use App\Services\PermissionRegistry;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -87,7 +88,7 @@ class RoleController extends Controller
         return ApiResponse::ok(['id' => $role->id], 'رول جدید با موفقیت ایجاد شد.', 201);
     }
 
-    public function update(Request $request, CustomRole $role): JsonResponse
+    public function update(Request $request, CustomRole $role, LockoutGuard $lockout): JsonResponse
     {
         $validPerms = array_keys(PermissionRegistry::all());
 
@@ -100,7 +101,7 @@ class RoleController extends Controller
             'is_active' => ['nullable', 'boolean'],
         ]);
 
-        $role->update([
+        $attributes = [
             'name' => trim($data['name']),
             'base_role' => $data['base_role'],
             'description' => isset($data['description']) && trim($data['description']) !== ''
@@ -108,34 +109,46 @@ class RoleController extends Controller
                 : null,
             'permissions' => array_values(array_unique($data['permissions'] ?? [])),
             'is_active' => $request->boolean('is_active', true),
-        ]);
+        ];
+
+        $lockout->protect(
+            function () use ($role, $attributes): void {
+                CustomRole::query()->findOrFail($role->id)->update($attributes);
+            },
+            roleChanges: [$role->id => $attributes],
+            preserveAdminUserId: (int) $request->user()->id,
+        );
 
         return ApiResponse::ok(['id' => $role->id], 'رول و دسترسی‌ها بروزرسانی شد.');
     }
 
-    public function assignUser(Request $request): JsonResponse
+    public function assignUser(Request $request, LockoutGuard $lockout): JsonResponse
     {
         $data = $request->validate([
             'user_id' => ['required', 'integer', 'exists:users,id'],
             'custom_role_id' => ['nullable', 'integer', 'exists:custom_roles,id'],
         ]);
 
-        $user = User::query()->findOrFail((int) $data['user_id']);
+        $userId = (int) $data['user_id'];
         $roleId = ! empty($data['custom_role_id']) ? (int) $data['custom_role_id'] : null;
 
+        $targetRole = $roleId === null ? null : CustomRole::query()->findOrFail($roleId);
         $updateData = ['custom_role_id' => $roleId];
-        if ($roleId !== null) {
-            $customRole = CustomRole::query()->findOrFail($roleId);
-            // جلوگیری از کاهش سطح آخرین ادمین فعال به کارشناس
-            $losesAdmin = $user->isAdmin() && $user->is_active && $customRole->base_role !== User::ROLE_ADMIN;
-            if ($losesAdmin && ! User::admins()->active()->where('id', '!=', $user->id)->exists()) {
-                return ApiResponse::fail(__('work.users.errors.last_admin'), 422);
-            }
-            $updateData['role'] = $customRole->base_role;
+        $userChanges = [$userId => ['custom_role_id' => $roleId]];
+
+        if ($targetRole !== null) {
+            $updateData['role'] = $targetRole->base_role;
+            $userChanges[$userId]['role'] = $targetRole->base_role;
         }
 
-        $user->update($updateData);
+        $lockout->protect(
+            function () use ($userId, $updateData): void {
+                User::query()->findOrFail($userId)->update($updateData);
+            },
+            userChanges: $userChanges,
+            preserveAdminUserId: (int) $request->user()->id,
+        );
 
-        return ApiResponse::ok(['id' => $user->id], 'رول کاربر به‌روزرسانی شد.');
+        return ApiResponse::ok(['id' => $userId], 'رول کاربر به‌روزرسانی شد.');
     }
 }

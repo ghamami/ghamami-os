@@ -11,7 +11,7 @@ class UserStoreRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()?->isAdmin() ?? false;
+        return $this->user()?->hasPermission('users.manage') ?? false;
     }
 
     protected function prepareForValidation(): void

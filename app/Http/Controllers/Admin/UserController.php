@@ -7,6 +7,7 @@ use App\Http\Requests\Admin\UserStoreRequest;
 use App\Http\Requests\Admin\UserUpdateRequest;
 use App\Http\Responses\ApiResponse;
 use App\Models\User;
+use App\Services\LockoutGuard;
 use Illuminate\Http\JsonResponse;
 use Illuminate\View\View;
 
@@ -49,35 +50,31 @@ class UserController extends Controller
         return ApiResponse::ok(['id' => $user->id], __('work.users.created'), 201);
     }
 
-    public function update(UserUpdateRequest $request, User $user): JsonResponse
+    public function update(UserUpdateRequest $request, User $user, LockoutGuard $lockout): JsonResponse
     {
         $data = $request->validated();
         $me = $request->user();
         $isActive = (bool) $data['is_active'];
 
-        // مدیر نمی‌تواند خودش را غیرفعال یا به کارشناس تبدیل کند
-        if ($user->is($me) && ($data['role'] !== $user->role || ! $isActive)) {
-            return ApiResponse::fail(__('work.users.errors.self'), 422);
-        }
-
-        // همیشه باید حداقل یک مدیر فعال بماند
-        $losesAdmin = $user->isAdmin() && $user->is_active && ($data['role'] !== User::ROLE_ADMIN || ! $isActive);
-        if ($losesAdmin && ! User::admins()->active()->where('id', '!=', $user->id)->exists()) {
-            return ApiResponse::fail(__('work.users.errors.last_admin'), 422);
-        }
-
-        $user->fill([
+        $attributes = [
             'name' => $data['name'],
             'role' => $data['role'],
             'monthly_target' => $data['role'] === User::ROLE_AGENT ? (int) ($data['monthly_target'] ?? 0) : 0,
             'is_active' => $isActive,
-        ]);
+        ];
 
         if (! empty($data['password'])) {
-            $user->password = $data['password'];
+            $attributes['password'] = $data['password'];
         }
 
-        $user->save();
+        $lockout->protect(
+            function () use ($user, $attributes): void {
+                User::query()->findOrFail($user->id)->update($attributes);
+            },
+            userChanges: [$user->id => ['role' => $data['role'], 'is_active' => $isActive]],
+            preserveAdminUserId: (int) $me->id,
+            preventSelfDowngradeUserId: $user->is($me) ? (int) $me->id : null,
+        );
 
         return ApiResponse::ok(['id' => $user->id], __('work.users.updated'));
     }
