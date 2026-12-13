@@ -21,7 +21,17 @@
     x-data="{
         open: false,
         previousFocus: null,
-        show() { this.previousFocus = document.activeElement; this.open = true; this.$nextTick(() => (this.$el.querySelector('[autofocus],button:not([disabled]),a[href],input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex=-1])') || this.$el).focus()) },
+        show() {
+            this.previousFocus = document.activeElement;
+            this.open = true;
+            this.$nextTick(() => {
+                try {
+                    (this.$el.querySelector('[autofocus],button:not([disabled]),a[href],input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])') || this.$el).focus();
+                } catch (error) {
+                    console.warn('Modal focus initialization failed.', error);
+                }
+            });
+        },
         hide() {
             if (!this.open) return;
             this.open = false;
@@ -31,7 +41,13 @@
             });
         },
         trap(event) {
-            const nodes = [...this.$el.querySelectorAll('button:not([disabled]),a[href],input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex=-1])')].filter(el => el.getClientRects().length > 0);
+            let nodes = [];
+            try {
+                nodes = [...this.$el.querySelectorAll('button:not([disabled]),a[href],input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])')].filter(el => el.getClientRects().length > 0);
+            } catch (error) {
+                console.warn('Modal focus trap failed.', error);
+                return;
+            }
             if (!nodes.length) { event.preventDefault(); this.$el.focus(); return; }
             const first = nodes[0], last = nodes[nodes.length - 1];
             if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
