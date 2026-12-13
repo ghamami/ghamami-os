@@ -31,7 +31,8 @@ export default (config) => ({
         const result = await api(method, url, payload);
         this.saving = false;
         if (result.ok) {
-            window.setTimeout(() => window.location.reload(), 500);
+            window.dispatchEvent(new CustomEvent('proforma-updated', { detail: { id: config.id || null } }));
+            window.dispatchEvent(new CustomEvent('proforma-list-refresh'));
         }
     },
 });

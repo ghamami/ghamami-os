@@ -39,7 +39,7 @@
                 @endphp
                 <tr class="border-s-4 {{ $borderTones[$color] ?? $borderTones['slate'] }} {{ $rowTones[$color] ?? $rowTones['slate'] }} transition">
                     <td class="td font-mono font-semibold text-indigo-700" dir="ltr">
-                        <a href="{{ route('proformas.show', $proforma) }}" class="hover:underline">{{ $proforma->number }}</a>
+                        <a href="{{ route('proformas.show', $proforma) }}" data-proforma-open="{{ $proforma->id }}" class="hover:underline">{{ $proforma->number }}</a>
                     </td>
                     <td class="td">
                         <div class="font-medium text-gray-800">{{ $proforma->customer_name ?: $proforma->customer?->full_name ?: '—' }}</div>
@@ -66,7 +66,7 @@
                         @endif
                     </td>
                     <td class="td text-end">
-                        <x-button :href="route('proformas.show', $proforma)" size="sm" variant="ghost">{{ __('proformas.actions.view') }}</x-button>
+                        <x-button :href="route('proformas.show', $proforma)" data-proforma-open="{{ $proforma->id }}" size="sm" variant="ghost">{{ __('proformas.actions.view') }}</x-button>
                     </td>
                 </tr>
             @empty

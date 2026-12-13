@@ -30,6 +30,7 @@ return [
         'proformas' => 'پیش‌فاکتور و ارسال',
         'proformas_dashboard' => 'داشبورد پیش‌فاکتورها',
         'proformas_list' => 'فهرست پیش‌فاکتورها',
+        'proformas_activity' => 'رویدادهای پیش‌فاکتور',
         'all_customers' => 'همه‌ی مشتریان',
         'distribution' => 'توزیع مشتریان',
         'imports' => 'ایمپورت و سینک',

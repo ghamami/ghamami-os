@@ -29,4 +29,9 @@ class ActivityLog extends Model
     {
         return $this->belongsTo(Customer::class);
     }
+
+    public function subjectProforma(): BelongsTo
+    {
+        return $this->belongsTo(Proforma::class, 'subject_id');
+    }
 }

@@ -46,10 +46,20 @@ export default (config) => ({
         this.saving = false;
 
         if (result.ok && result.data?.redirect) {
+            if (config.inModal) {
+                window.closeModal('proforma-workflow');
+                window.dispatchEvent(new CustomEvent('proforma-list-refresh'));
+                return;
+            }
             window.location.assign(result.data.redirect);
             return;
         }
 
+        if (result.ok && config.inModal) {
+            window.closeModal('proforma-workflow');
+            window.dispatchEvent(new CustomEvent('proforma-list-refresh'));
+            return;
+        }
         this.errors = result.data?.errors || {};
     },
 

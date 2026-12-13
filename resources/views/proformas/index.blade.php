@@ -5,7 +5,7 @@
 @section('subheading', __('proformas.title'))
 @section('actions')
     @if (auth()->user()->hasPermission('proformas.manual'))
-        <x-button :href="route('proformas.create')"><x-icon name="plus" class="h-4 w-4" />{{ __('proformas.create') }}</x-button>
+        <x-button :href="route('proformas.create')" data-proforma-create><x-icon name="plus" class="h-4 w-4" />{{ __('proformas.create') }}</x-button>
     @endif
 @endsection
 
@@ -56,4 +56,5 @@
             {{ $proformas->links('pagination.pigir') }}
         </div>
     </x-card>
+    @include('proformas.partials.modal-host')
 @endsection

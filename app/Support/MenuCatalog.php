@@ -25,6 +25,7 @@ final class MenuCatalog
             'agent.leaderboard' => self::target('ui.nav.leaderboard', 'trophy', 'agent.leaderboard', 'leaderboard.view', 'agent'),
             'proformas.dashboard' => self::target('ui.nav.proformas_dashboard', 'chart', 'proformas.dashboard', 'proformas.view', 'shared', ['proformas.*']),
             'proformas.list' => self::target('ui.nav.proformas_list', 'document', 'proformas.index', 'proformas.view', 'shared', ['proformas.index']),
+            'proformas.activity' => self::target('ui.nav.proformas_activity', 'clipboard', 'proformas.activity', 'proformas.view', 'shared', ['proformas.activity']),
             'admin.distribution' => self::target('ui.nav.distribution', 'shuffle', 'admin.distribution', 'distribution.manage', 'admin'),
             'admin.imports' => self::target('ui.nav.imports', 'upload', 'admin.imports', 'imports.run', 'admin', ['admin.imports*']),
             'admin.followups' => self::target('ui.nav.followup_calendar', 'calendar', 'admin.followups', 'followups.view_all', 'admin', ['admin.followups*']),
@@ -66,6 +67,7 @@ final class MenuCatalog
             self::accordion('proformas', 'پیش‌فاکتور و ارسال', 'document', [
                 self::link('proformas.dashboard'),
                 self::link('proformas.list'),
+                self::link('proformas.activity'),
             ]),
             self::accordion('agent-customers', 'مدیریت مشتری (کارشناس)', 'users', [
                 self::link('agent.customers'),

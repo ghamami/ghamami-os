@@ -17,6 +17,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\View\View;
+use Illuminate\Http\RedirectResponse;
 use Morilog\Jalali\Jalalian;
 
 class ProformaController extends Controller
@@ -126,30 +127,63 @@ class ProformaController extends Controller
         ]);
     }
 
-    public function create(): View
+    public function modal(Proforma $proforma, ProformaAuditPresenter $auditPresenter): JsonResponse
     {
-        return view('proformas.form', [
+        $proforma->load(['customer', 'creator:id,name', 'updater:id,name']);
+        $timeline = ActivityLog::query()->with('user:id,name')
+            ->where('subject_type', 'proforma')->where('subject_id', $proforma->id)
+            ->orderByDesc('created_at')->orderByDesc('id')->limit(20)->get();
+
+        return ApiResponse::ok([
+            'id' => $proforma->id,
+            'number' => $proforma->number,
+            'html' => view('proformas.partials.modal-detail', [
+                'proforma' => $proforma,
+                'timeline' => $timeline,
+                'auditChanges' => $timeline->mapWithKeys(fn (ActivityLog $event) => [
+                    $event->id => $auditPresenter->changes($event->before_value, $event->after_value),
+                ]),
+                'auditPresenter' => $auditPresenter,
+            ])->render(),
+        ]);
+    }
+
+    public function legacyShow(Proforma $proforma): RedirectResponse
+    {
+        return redirect()->route('proformas.dashboard', ['open' => $proforma->id]);
+    }
+
+    public function create(Request $request): View|JsonResponse
+    {
+        $data = [
             'proforma' => null,
             'formTitle' => 'ثبت دستی پیش‌فاکتور',
             'submitLabel' => 'ثبت پیش‌فاکتور',
             'submitUrl' => route('proformas.store'),
             'searchUrl' => route('proformas.customers.search'),
             'initialFiscalYear' => Jalalian::fromCarbon(now())->getYear(),
-        ]);
+        ];
+        return $request->boolean('modal')
+            ? ApiResponse::ok(['html' => view('proformas.partials.modal-form', $data)->render()])
+            : view('proformas.form', $data);
     }
 
-    public function edit(Proforma $proforma): View
+    public function edit(Request $request, Proforma $proforma): View|JsonResponse
     {
         abort_unless($proforma->source === Proforma::SOURCE_MANUAL, 403);
 
-        return view('proformas.form', [
+        $proforma->load('customer');
+        $data = [
             'proforma' => $proforma,
             'formTitle' => 'ویرایش پیش‌فاکتور دستی',
             'submitLabel' => 'ذخیرهٔ تغییرات',
             'submitUrl' => route('proformas.update', $proforma),
             'searchUrl' => route('proformas.customers.search'),
             'initialFiscalYear' => $proforma->fiscal_year,
-        ]);
+        ];
+        return $request->boolean('modal')
+            ? ApiResponse::ok(['html' => view('proformas.partials.modal-form', $data)->render()])
+            : view('proformas.form', $data);
     }
 
     public function searchCustomers(Request $request): JsonResponse

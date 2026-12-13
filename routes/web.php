@@ -31,6 +31,7 @@ use App\Http\Controllers\Agent\SurveyController as AgentSurveyController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ProformaController;
+use App\Http\Controllers\ProformaActivityController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('guest')->group(function () {
@@ -51,7 +52,9 @@ Route::middleware(['auth', 'active', 'custom-role-active'])->group(function () {
         Route::middleware('permission:proformas.view')->group(function () {
             Route::get('/', [ProformaController::class, 'dashboard'])->name('dashboard');
             Route::get('/list', [ProformaController::class, 'index'])->name('index');
-            Route::get('/{proforma}', [ProformaController::class, 'show'])->whereNumber('proforma')->name('show');
+            Route::get('/activity', [ProformaActivityController::class, 'index'])->name('activity');
+            Route::get('/{proforma}/modal', [ProformaController::class, 'modal'])->whereNumber('proforma')->name('modal');
+            Route::get('/{proforma}', [ProformaController::class, 'legacyShow'])->whereNumber('proforma')->name('show');
         });
 
         Route::middleware('permission:proformas.manual')->group(function () {

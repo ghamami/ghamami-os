@@ -50,10 +50,7 @@ final class ProformaAuditPresenter
 
     public function eventTitle(string $action): string
     {
-        $key = 'proformas.timeline_actions.'.$action;
-        $title = __($key);
-
-        return $title === $key ? $action : $title;
+        return ProformaActivityRegistry::title($action);
     }
 
     private function fieldLabel(string $key): string

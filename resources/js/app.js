@@ -28,6 +28,8 @@ import adminSurveys from './components/adminSurveys';
 import agentSurvey from './components/agentSurvey';
 import proformaForm from './components/proformaForm';
 import proformaDetail from './components/proformaDetail';
+import proformaActivity from './components/proformaActivity';
+import proformaModal from './components/proformaModal';
 
 // ── Axios ─────────────────────────────────────────────────────────
 window.axios = axios;
@@ -76,6 +78,8 @@ Alpine.data('adminSurveys', adminSurveys);
 Alpine.data('agentSurvey', agentSurvey);
 Alpine.data('proformaForm', proformaForm);
 Alpine.data('proformaDetail', proformaDetail);
+Alpine.data('proformaActivity', proformaActivity);
+Alpine.data('proformaModal', proformaModal);
 
 /**
  * x-digits روی input: ارقام فارسی/عربی را هنگام تایپ به لاتین تبدیل می‌کند

@@ -30,7 +30,8 @@ class ProformaUiTest extends TestCase
 
         $this->actingAs($viewer)->get(route('proformas.dashboard'))->assertOk();
         $this->actingAs($viewer)->get(route('proformas.index'))->assertOk();
-        $this->actingAs($viewer)->get(route('proformas.show', $proforma))->assertOk();
+        $this->actingAs($viewer)->get(route('proformas.show', $proforma))
+            ->assertRedirect(route('proformas.dashboard', ['open' => $proforma->id]));
 
         $this->actingAs($viewer)->get(route('proformas.create'))->assertForbidden();
         $this->actingAs($viewer)->get(route('proformas.customers.search', ['q' => 'علی']))->assertForbidden();
@@ -176,12 +177,12 @@ class ProformaUiTest extends TestCase
         ])->assertCreated();
 
         $proforma = Proforma::findOrFail($response->json('data.id'));
-        $this->actingAs($operator)->get(route('proformas.show', $proforma))
-            ->assertOk()
-            ->assertSee('&lt;script&gt;alert(1)&lt;/script&gt;', false)
-            ->assertSee('&lt;img src=x onerror=alert(1)&gt;', false)
-            ->assertDontSee('<script>alert(1)</script>', false)
-            ->assertDontSee('<img src=x onerror=alert(1)>', false);
+        $modalHtml = $this->actingAs($operator)->getJson(route('proformas.modal', $proforma))
+            ->assertOk()->json('data.html');
+        $this->assertStringContainsString('&lt;script&gt;alert(1)&lt;/script&gt;', $modalHtml);
+        $this->assertStringContainsString('&lt;img src=x onerror=alert(1)&gt;', $modalHtml);
+        $this->assertStringNotContainsString('<script>alert(1)</script>', $modalHtml);
+        $this->assertStringNotContainsString('<img src=x onerror=alert(1)>', $modalHtml);
 
         $this->assertSame('proforma_created', ActivityLog::query()->where('subject_id', $proforma->id)->firstOrFail()->action);
     }
@@ -217,21 +218,18 @@ class ProformaUiTest extends TestCase
             'after_value' => $after,
         ]);
 
-        $this->actingAs($viewer)->get(route('proformas.show', $proforma))
-            ->assertOk()
-            ->assertSee('تحویل به انبار ثبت شد')
-            ->assertSee('مهلت ارسال')
-            ->assertSee('یادداشت')
-            ->assertSee('وضعیت')
-            ->assertSee('در انتظار')
-            ->assertSee('در انبار')
-            ->assertSee('۲۰ آذر ۱۴۰۵ - ۲۰:۱۰')
-            ->assertSee('۲۰ آذر ۱۴۰۵ - ۲۰:۲۰')
-            ->assertSee('۱۱٬۰۰۰٫۰ تومان')
-            ->assertSee('&lt;script&gt;alert(1)&lt;/script&gt;', false)
-            ->assertDontSee('<script>alert(1)</script>', false)
-            ->assertDontSee('این مقدار نباید دیده شود')
-            ->assertDontSee('unchanged_private');
+        $modalHtml = $this->actingAs($viewer)->getJson(route('proformas.modal', $proforma))
+            ->assertOk()->json('data.html');
+        foreach ([
+            'تحویل به انبار ثبت شد', 'مهلت ارسال', 'یادداشت', 'در انتظار', 'در انبار',
+            '۲۰ آذر ۱۴۰۵ - ۲۰:۱۰', '۲۰ آذر ۱۴۰۵ - ۲۰:۲۰', '۱۱٬۰۰۰٫۰ تومان',
+            '&lt;script&gt;alert(1)&lt;/script&gt;',
+        ] as $text) {
+            $this->assertStringContainsString($text, $modalHtml);
+        }
+        $this->assertStringNotContainsString('<script>alert(1)</script>', $modalHtml);
+        $this->assertStringNotContainsString('این مقدار نباید دیده شود', $modalHtml);
+        $this->assertStringNotContainsString('unchanged_private', $modalHtml);
 
         $this->assertSame($before, $event->fresh()->before_value);
         $this->assertSame($after, $event->fresh()->after_value);
@@ -252,9 +250,9 @@ class ProformaUiTest extends TestCase
         $this->get(route('proformas.dashboard'))
             ->assertOk()
             ->assertSee('border-s-4 border-red-500 bg-red-50/70 hover:bg-red-100/70', false);
-        $this->get(route('proformas.show', $proforma))
-            ->assertOk()
-            ->assertSee('!border-red-400 !bg-red-50/70', false);
+        $modalHtml = $this->getJson(route('proformas.modal', $proforma))
+            ->assertOk()->assertJsonPath('data.id', $proforma->id)->json('data.html');
+        $this->assertStringContainsString('!border-red-400 !bg-red-50/70', $modalHtml);
     }
 
     public function test_site_and_sekan_rows_only_accept_schedule_updates_and_keep_accounting_fields_unchanged(): void
@@ -297,18 +295,121 @@ class ProformaUiTest extends TestCase
         $catalog = MenuCatalog::all();
         $this->assertSame('proformas.view', $catalog['proformas.dashboard']['permission']);
         $this->assertSame('shared', $catalog['proformas.list']['panel']);
+        $this->assertSame('proformas.view', $catalog['proformas.activity']['permission']);
 
         $tree = MenuCatalog::defaultTree();
         $this->assertSame('پیش‌فاکتور و ارسال', $tree[1]['label']);
-        $this->assertCount(2, $tree[1]['children']);
+        $this->assertCount(3, $tree[1]['children']);
 
         foreach ([$agent, $admin] as $user) {
             $paletteUrls = collect(Navigation::paletteFor($user))->pluck('url')->all();
             $this->assertContains(route('proformas.dashboard'), $paletteUrls);
             $this->assertContains(route('proformas.index'), $paletteUrls);
+            $this->assertContains(route('proformas.activity'), $paletteUrls);
             $labels = collect(Navigation::groupsFor($user))->pluck('label')->all();
             $this->assertContains('پیش‌فاکتور و ارسال', $labels);
         }
+    }
+
+    public function test_activity_feed_is_permission_protected_filtered_and_returns_summary_only(): void
+    {
+        $viewer = $this->operator(['proformas.view']);
+        $other = User::factory()->agent()->create(['custom_role_id' => null]);
+        $record = $this->makeProforma(['number' => 'FEED-XSS']);
+        ActivityLog::query()->create([
+            'user_id' => $viewer->id,
+            'action' => 'proforma_updated',
+            'subject_type' => 'proforma',
+            'subject_id' => $record->id,
+            'before_value' => ['note' => 'secret before'],
+            'after_value' => ['note' => '<script>alert(1)</script>'],
+            'created_at' => now(),
+        ]);
+        ActivityLog::query()->create([
+            'user_id' => $other->id,
+            'action' => 'proforma_created',
+            'subject_type' => 'proforma',
+            'subject_id' => $record->id,
+            'created_at' => now()->subDay(),
+        ]);
+        ActivityLog::query()->create([
+            'user_id' => $other->id,
+            'action' => 'customer_updated',
+            'subject_type' => 'customer',
+            'subject_id' => 999,
+            'created_at' => now(),
+        ]);
+
+        $this->actingAs($viewer)->get(route('proformas.activity'))->assertOk()
+            ->assertSee('رویدادهای پیش‌فاکتور');
+        $this->getJson(route('proformas.activity', ['range' => '3']))
+            ->assertOk()
+            ->assertJsonPath('data.today_count', 1)
+            ->assertJsonPath('data.items.0.number', 'FEED-XSS')
+            ->assertJsonMissingPath('data.items.0.before_value')
+            ->assertJsonMissingPath('data.items.0.after_value');
+
+        $this->getJson(route('proformas.activity', ['event' => 'proforma_created']))
+            ->assertJsonPath('data.items.0.action', 'proforma_created');
+        $this->getJson(route('proformas.activity', ['actor' => $viewer->id]))
+            ->assertJsonCount(1, 'data.items');
+
+        $unauthorized = $this->operator([]);
+        $this->actingAs($unauthorized)->get(route('proformas.activity'))->assertForbidden();
+    }
+
+    public function test_modal_endpoints_and_deep_link_surface_are_available_with_manual_permission(): void
+    {
+        $operator = $this->operator(['proformas.view', 'proformas.manual']);
+        $proforma = $this->makeProforma(['number' => 'MODAL-LINK']);
+
+        $this->actingAs($operator)->get(route('proformas.dashboard', ['open' => $proforma->id]))
+            ->assertOk()->assertSee('proformaModal')->assertSee('proforma-workflow');
+        $this->get(route('proformas.show', $proforma))
+            ->assertRedirect(route('proformas.dashboard', ['open' => $proforma->id]));
+        $this->getJson(route('proformas.create', ['modal' => 1]))
+            ->assertOk()->assertJsonPath('ok', true)->assertJsonPath('data.html', fn ($html) => str_contains($html, 'proformaForm'));
+        $this->getJson(route('proformas.edit', ['proforma' => $proforma, 'modal' => 1]))
+            ->assertOk()->assertJsonPath('data.html', fn ($html) => str_contains($html, 'MODAL-LINK'));
+        $this->getJson(route('proformas.modal', $proforma))->assertOk()->assertJsonPath('data.number', 'MODAL-LINK');
+    }
+
+    public function test_activity_groups_tehran_days_and_loads_more_with_a_cursor(): void
+    {
+        $viewer = $this->operator(['proformas.view']);
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-03-20 12:00:00', 'Asia/Tehran'));
+        $proforma = $this->makeProforma();
+        foreach ([
+            now('Asia/Tehran')->copy()->setTime(8, 0)->utc(),
+            now('Asia/Tehran')->copy()->subDay()->setTime(23, 55)->utc(),
+            now('Asia/Tehran')->copy()->subDays(2)->setTime(12, 0)->utc(),
+        ] as $createdAt) {
+            ActivityLog::query()->create([
+                'user_id' => $viewer->id,
+                'action' => 'proforma_created',
+                'subject_type' => 'proforma',
+                'subject_id' => $proforma->id,
+                'created_at' => $createdAt,
+            ]);
+        }
+
+        $response = $this->actingAs($viewer)->getJson(route('proformas.activity', ['range' => '3']))->assertOk();
+        $this->assertSame(['امروز', 'دیروز', 'پریروز'], collect($response->json('data.items'))->pluck('day_label')->all());
+
+        for ($i = 0; $i < 31; $i++) {
+            ActivityLog::query()->create([
+                'user_id' => $viewer->id,
+                'action' => 'proforma_created',
+                'subject_type' => 'proforma',
+                'subject_id' => $proforma->id,
+                'created_at' => now()->copy()->addSeconds($i),
+            ]);
+        }
+        $firstPage = $this->getJson(route('proformas.activity'))->assertOk()
+            ->assertJsonCount(30, 'data.items')->assertJsonPath('data.has_more', true);
+        $secondPage = $this->getJson(route('proformas.activity', ['before' => $firstPage->json('data.next')]))
+            ->assertOk()->assertJsonCount(4, 'data.items');
+        $this->assertNotSame($firstPage->json('data.items.0.id'), $secondPage->json('data.items.0.id'));
     }
 
     private function operator(array $permissions): User

@@ -198,6 +198,7 @@ final class Navigation
                 'children' => [
                     ['route' => 'proformas.dashboard', 'label' => 'ui.nav.proformas_dashboard', 'icon' => 'chart', 'match' => 'proformas.dashboard', 'permission' => 'proformas.view'],
                     ['route' => 'proformas.index', 'label' => 'ui.nav.proformas_list', 'icon' => 'document', 'match' => 'proformas.index', 'permission' => 'proformas.view'],
+                    ['route' => 'proformas.activity', 'label' => 'ui.nav.proformas_activity', 'icon' => 'clipboard', 'match' => 'proformas.activity', 'permission' => 'proformas.view'],
                 ],
             ],
             [
@@ -226,6 +227,7 @@ final class Navigation
                 'children' => [
                     ['route' => 'proformas.dashboard', 'label' => 'ui.nav.proformas_dashboard', 'icon' => 'chart', 'match' => 'proformas.dashboard', 'permission' => 'proformas.view'],
                     ['route' => 'proformas.index', 'label' => 'ui.nav.proformas_list', 'icon' => 'document', 'match' => 'proformas.index', 'permission' => 'proformas.view'],
+                    ['route' => 'proformas.activity', 'label' => 'ui.nav.proformas_activity', 'icon' => 'clipboard', 'match' => 'proformas.activity', 'permission' => 'proformas.view'],
                 ],
             ],
             [

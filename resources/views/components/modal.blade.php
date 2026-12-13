@@ -18,16 +18,37 @@
     هنگام باز شدن، رویداد modal-opened با { name, payload } روی window ارسال می‌شود.
 --}}
 <div
-    x-data="{ open: false }"
-    x-on:open-modal.window="if ($event.detail.name === '{{ $name }}') { open = true; $nextTick(() => window.dispatchEvent(new CustomEvent('modal-opened', { detail: { name: '{{ $name }}', payload: $event.detail.payload } }))) }"
-    x-on:close-modal.window="if (!$event.detail || $event.detail.name === '{{ $name }}') open = false"
-    x-on:keydown.escape.window="open = false"
+    x-data="{
+        open: false,
+        previousFocus: null,
+        show() { this.previousFocus = document.activeElement; this.open = true; this.$nextTick(() => (this.$el.querySelector('[autofocus],button:not([disabled]),a[href],input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex=-1])') || this.$el).focus()) },
+        hide() {
+            if (!this.open) return;
+            this.open = false;
+            this.$nextTick(() => {
+                this.previousFocus?.focus?.();
+                window.dispatchEvent(new CustomEvent('modal-closed', { detail: { name: '{{ $name }}' } }));
+            });
+        },
+        trap(event) {
+            const nodes = [...this.$el.querySelectorAll('button:not([disabled]),a[href],input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex=-1])')].filter(el => el.getClientRects().length > 0);
+            if (!nodes.length) { event.preventDefault(); this.$el.focus(); return; }
+            const first = nodes[0], last = nodes[nodes.length - 1];
+            if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+            else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+        }
+    }"
+    x-on:open-modal.window="if ($event.detail.name === '{{ $name }}') { show(); $nextTick(() => window.dispatchEvent(new CustomEvent('modal-opened', { detail: { name: '{{ $name }}', payload: $event.detail.payload } }))) }"
+    x-on:close-modal.window="if (!$event.detail || $event.detail.name === '{{ $name }}') hide()"
+    x-on:keydown.escape.window="if (open) window.closeModal('{{ $name }}')"
+    x-on:keydown.tab="trap($event)"
     x-effect="document.body.classList.toggle('overflow-hidden', open)"
     x-show="open"
     x-cloak
     class="fixed inset-0 z-50"
     role="dialog"
     aria-modal="true"
+    tabindex="-1"
     @if ($title) aria-label="{{ $title }}" @endif
 >
     {{-- پس‌زمینه --}}
@@ -40,7 +61,7 @@
         x-transition:leave-start="opacity-100"
         x-transition:leave-end="opacity-0"
         class="absolute inset-0 bg-gray-900/40 backdrop-blur-[2px]"
-        x-on:click="open = false"
+        x-on:click="window.closeModal('{{ $name }}')"
     ></div>
 
     <div class="pointer-events-none absolute inset-0 flex {{ $drawer ? 'items-end sm:items-stretch sm:justify-start' : 'items-end justify-center sm:items-center sm:p-4' }}">
@@ -60,7 +81,7 @@
                     <div class="min-w-0 text-base font-semibold text-gray-900">
                         {{ $header ?? $title }}
                     </div>
-                    <button type="button" x-on:click="open = false" class="rounded-lg p-1.5 text-gray-400 transition hover:bg-gray-100 hover:text-gray-600" aria-label="{{ __('ui.actions.close') }}">
+                    <button type="button" x-on:click="window.closeModal('{{ $name }}')" class="rounded-lg p-1.5 text-gray-400 transition hover:bg-gray-100 hover:text-gray-600" aria-label="{{ __('ui.actions.close') }}">
                         <x-icon name="x" class="h-5 w-5" />
                     </button>
                 </div>

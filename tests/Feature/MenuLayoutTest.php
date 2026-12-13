@@ -281,8 +281,8 @@ class MenuLayoutTest extends TestCase
         $response->assertOk()
             ->assertJsonPath('data.has_saved_layout', false)
             ->assertJsonPath('data.scope.key', 'global');
-        $this->assertCount(26, $response->json('data.catalog'));
-        $response->assertJsonPath('data.catalog.20.key', 'admin.menus.builder');
+        $this->assertCount(27, $response->json('data.catalog'));
+        $response->assertJsonPath('data.catalog.21.key', 'admin.menus.builder');
 
         $tree = $response->json('data.layout');
         $this->assertNotEmpty($tree);
