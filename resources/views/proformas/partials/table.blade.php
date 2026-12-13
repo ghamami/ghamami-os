@@ -11,7 +11,7 @@
         'gray' => 'bg-gray-50/50 hover:bg-gray-100/70',
         'red' => 'bg-red-50/70 hover:bg-red-100/70',
         'amber' => 'bg-amber-50/40 hover:bg-amber-50/80',
-        'slate' => 'bg-white hover:bg-gray-50/60',
+        'slate' => 'bg-white hover:bg-slate-50',
     ];
     $unit = config('proformas.display_unit', 'rial');
 @endphp
@@ -36,8 +36,11 @@
                     if ($amount !== null && $unit === 'toman') {
                         $amount /= 10;
                     }
+                    $rowTone = $color === 'slate'
+                        ? ($loop->even ? 'bg-slate-50 hover:bg-slate-100' : 'bg-white hover:bg-slate-50')
+                        : ($rowTones[$color] ?? $rowTones['slate']);
                 @endphp
-                <tr class="border-s-4 {{ $borderTones[$color] ?? $borderTones['slate'] }} {{ $rowTones[$color] ?? $rowTones['slate'] }} transition">
+                <tr class="border-s-4 {{ $borderTones[$color] ?? $borderTones['slate'] }} {{ $rowTone }} transition">
                     <td class="td font-mono font-semibold text-indigo-700" dir="ltr">
                         <a href="{{ route('proformas.show', $proforma) }}" data-proforma-open="{{ $proforma->id }}" class="hover:underline">{{ $proforma->number }}</a>
                     </td>

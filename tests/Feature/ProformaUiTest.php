@@ -255,6 +255,25 @@ class ProformaUiTest extends TestCase
         $this->assertStringContainsString('!border-red-400 !bg-red-50/70', $modalHtml);
     }
 
+    public function test_neutral_proforma_rows_alternate_and_semantic_colors_remain_intact(): void
+    {
+        $viewer = $this->operator(['proformas.view']);
+        $this->makeProforma(['number' => 'ZEBRA-ONE']);
+        $this->makeProforma(['number' => 'ZEBRA-TWO']);
+
+        $this->actingAs($viewer)->get(route('proformas.index'))
+            ->assertOk()
+            ->assertSee('bg-white hover:bg-slate-50', false)
+            ->assertSee('bg-slate-50 hover:bg-slate-100', false);
+
+        $this->makeProforma([
+            'number' => 'ZEBRA-RED',
+            'registered_at' => now(),
+            'due_at' => now()->subHour(),
+        ]);
+        $this->get(route('proformas.index'))->assertSee('bg-red-50/70 hover:bg-red-100/70', false);
+    }
+
     public function test_site_and_sekan_rows_only_accept_schedule_updates_and_keep_accounting_fields_unchanged(): void
     {
         $operator = $this->operator(['proformas.view', 'proformas.schedule', 'proformas.manual']);
@@ -346,6 +365,8 @@ class ProformaUiTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.today_count', 1)
             ->assertJsonPath('data.items.0.number', 'FEED-XSS')
+            ->assertJsonPath('data.items.0.action', 'proforma_updated')
+            ->assertJsonPath('data.items.1.action', 'proforma_created')
             ->assertJsonMissingPath('data.items.0.before_value')
             ->assertJsonMissingPath('data.items.0.after_value');
 
@@ -356,6 +377,57 @@ class ProformaUiTest extends TestCase
 
         $unauthorized = $this->operator([]);
         $this->actingAs($unauthorized)->get(route('proformas.activity'))->assertForbidden();
+    }
+
+    public function test_activity_search_matches_invoice_customer_and_mobile_variants_with_combined_filters(): void
+    {
+        $viewer = $this->operator(['proformas.view']);
+        $record = $this->makeProforma([
+            'number' => 'SEARCH-INV-4286',
+            'customer_name' => 'نگین آزمایشی',
+            'customer_mobile' => '09123456789',
+        ]);
+        ActivityLog::query()->create([
+            'user_id' => $viewer->id,
+            'action' => 'proforma_updated',
+            'subject_type' => 'proforma',
+            'subject_id' => $record->id,
+            'created_at' => now(),
+            'before_value' => ['note' => '<script>alert(1)</script>'],
+            'after_value' => ['note' => 'تغییر کرد'],
+        ]);
+
+        foreach ([
+            'INV-42',
+            'نگین',
+            '0912',
+            '9123',
+            '+989123456789',
+            '۰۹۱۲',
+            '٠٩١٢',
+            '345',
+        ] as $term) {
+            $this->actingAs($viewer)->getJson(route('proformas.activity', ['q' => $term]))
+                ->assertOk()->assertJsonCount(1, 'data.items')
+                ->assertJsonPath('data.items.0.number', 'SEARCH-INV-4286')
+                ->assertJsonPath('data.items.0.customer_name', 'نگین آزمایشی');
+        }
+
+        $this->getJson(route('proformas.activity', [
+            'q' => 'SEARCH-INV',
+            'event' => 'proforma_updated',
+            'actor' => $viewer->id,
+            'range' => 'today',
+        ]))->assertOk()->assertJsonCount(1, 'data.items');
+        $this->getJson(route('proformas.activity', [
+            'q' => 'SEARCH-INV',
+            'event' => 'proforma_created',
+        ]))->assertOk()->assertJsonCount(0, 'data.items');
+
+        $page = $this->get(route('proformas.activity', ['q' => 'نگین']))->assertOk();
+        $page->assertSee('x-model="query"', false)
+            ->assertSee('x-text="item.customer_name"', false)
+            ->assertDontSee('x-html="item.customer_name"', false);
     }
 
     public function test_modal_endpoints_and_deep_link_surface_are_available_with_manual_permission(): void

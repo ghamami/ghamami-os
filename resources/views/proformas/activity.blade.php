@@ -10,7 +10,13 @@
         'filters' => $initialFilters,
     ]))" x-init="load()">
         <x-card>
-            <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+                <div class="lg:col-span-2">
+                    <label class="label" for="activity-q">جستجوی پیش‌فاکتور، مشتری یا موبایل</label>
+                    <input id="activity-q" type="search" class="input" x-model="query" x-digits
+                           x-on:input.debounce.300ms="refresh()"
+                           placeholder="شماره، نام مشتری یا حداقل ۳ رقم موبایل">
+                </div>
                 <div>
                     <label class="label" for="activity-event">نوع رویداد</label>
                     <select id="activity-event" class="input" x-model="filters.event" x-on:change="refresh()">
@@ -54,17 +60,22 @@
                     <h2 class="sticky top-0 z-10 mb-2 border-b border-gray-100 bg-white/95 py-2 text-sm font-bold text-gray-700" x-text="group[0].day_label"></h2>
                     <ol class="divide-y divide-gray-100">
                         <template x-for="item in group" :key="item.id">
-                            <li class="flex flex-wrap items-center justify-between gap-3 py-3">
+                            <li class="flex flex-wrap items-center justify-between gap-3 rounded-lg px-3 py-3 transition"
+                                :class="items.findIndex(row => row.id === item.id) % 2 === 0 ? 'bg-white hover:bg-slate-50' : 'bg-slate-50 hover:bg-slate-100'">
                                 <div class="min-w-0">
-                                    <a class="font-semibold text-indigo-700 hover:underline"
+                                    <a class="text-base font-bold text-slate-900 hover:text-indigo-700 hover:underline"
                                        :href="`/proformas/${item.proforma_id}`"
-                                       :data-proforma-open="item.proforma_id"
-                                       x-text="item.number"
-                                       :aria-label="`نمایش پیش‌فاکتور ${item.number}`"></a>
-                                    <p class="mt-1 text-sm text-gray-600" x-text="item.title"></p>
-                                    <p class="mt-1 text-xs text-gray-400" x-text="item.actor"></p>
+                                       :data-proforma-open="item.proforma_id">
+                                        <span x-text="item.customer_name"></span>
+                                        <span class="px-1 text-slate-400" aria-hidden="true">·</span>
+                                        <span dir="ltr" x-text="item.number"></span>
+                                    </a>
+                                    <p class="mt-1 text-sm text-slate-600" x-text="item.title"></p>
                                 </div>
-                                <time class="shrink-0 text-xs text-gray-500" x-text="item.time"></time>
+                                <div class="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
+                                    <time x-text="item.time"></time>
+                                    <span x-text="item.actor"></span>
+                                </div>
                             </li>
                         </template>
                     </ol>
