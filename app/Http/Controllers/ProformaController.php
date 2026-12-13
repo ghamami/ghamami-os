@@ -11,6 +11,7 @@ use App\Models\Customer;
 use App\Models\Proforma;
 use App\Services\AuditLogger;
 use App\Support\Fa;
+use App\Support\ProformaAuditPresenter;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -103,7 +104,7 @@ class ProformaController extends Controller
         ]);
     }
 
-    public function show(Proforma $proforma): View
+    public function show(Proforma $proforma, ProformaAuditPresenter $auditPresenter): View
     {
         $proforma->load(['customer', 'creator:id,name', 'updater:id,name']);
         $timeline = ActivityLog::query()
@@ -117,6 +118,10 @@ class ProformaController extends Controller
         return view('proformas.show', [
             'proforma' => $proforma,
             'timeline' => $timeline,
+            'auditChanges' => $timeline->mapWithKeys(fn (ActivityLog $event) => [
+                $event->id => $auditPresenter->changes($event->before_value, $event->after_value),
+            ]),
+            'auditPresenter' => $auditPresenter,
             'statusLabels' => $this->statusOptions(),
         ]);
     }

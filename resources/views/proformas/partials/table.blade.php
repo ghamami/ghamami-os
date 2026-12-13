@@ -6,6 +6,13 @@
         'amber' => 'border-amber-400',
         'slate' => 'border-slate-300',
     ];
+    $rowTones = [
+        'green' => 'bg-emerald-50/30 hover:bg-emerald-50/70',
+        'gray' => 'bg-gray-50/50 hover:bg-gray-100/70',
+        'red' => 'bg-red-50/70 hover:bg-red-100/70',
+        'amber' => 'bg-amber-50/40 hover:bg-amber-50/80',
+        'slate' => 'bg-white hover:bg-gray-50/60',
+    ];
     $unit = config('proformas.display_unit', 'rial');
 @endphp
 <div class="overflow-x-auto">
@@ -30,7 +37,7 @@
                         $amount /= 10;
                     }
                 @endphp
-                <tr class="border-s-4 {{ $borderTones[$color] ?? $borderTones['slate'] }} transition hover:bg-gray-50/60">
+                <tr class="border-s-4 {{ $borderTones[$color] ?? $borderTones['slate'] }} {{ $rowTones[$color] ?? $rowTones['slate'] }} transition">
                     <td class="td font-mono font-semibold text-indigo-700" dir="ltr">
                         <a href="{{ route('proformas.show', $proforma) }}" class="hover:underline">{{ $proforma->number }}</a>
                     </td>

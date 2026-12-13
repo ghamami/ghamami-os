@@ -42,7 +42,7 @@
     <div class="space-y-6" x-data="proformaDetail(@js($config))">
         <div class="grid gap-6 xl:grid-cols-3">
             <div class="space-y-6 xl:col-span-2">
-                <x-card>
+                <x-card @class(['!border-red-400 !bg-red-50/70' => $proforma->statusColor() === 'red'])>
                     <div class="flex flex-wrap items-start justify-between gap-4">
                         <div>
                             <div class="flex flex-wrap items-center gap-2">
@@ -100,25 +100,35 @@
                     @else
                         <ol class="space-y-5">
                             @foreach ($timeline as $event)
-                                <li class="relative border-s border-gray-200 ps-5">
-                                    <span class="absolute -start-1.5 top-1 h-3 w-3 rounded-full bg-indigo-400 ring-4 ring-white"></span>
-                                    <div class="flex flex-wrap items-center justify-between gap-2">
-                                        <p class="text-sm font-semibold text-gray-800">{{ __('proformas.timeline_actions.'.$event->action, [], 'fa') !== 'proformas.timeline_actions.'.$event->action ? __('proformas.timeline_actions.'.$event->action) : $event->action }}</p>
+                                    <li class="relative border-s border-gray-200 ps-5">
+                                        <span class="absolute -start-1.5 top-1 h-3 w-3 rounded-full bg-indigo-400 ring-4 ring-white"></span>
+                                        <div class="flex flex-wrap items-center justify-between gap-2">
+                                        <p class="text-sm font-semibold text-gray-800">{{ $auditPresenter->eventTitle($event->action) }}</p>
                                         <time class="text-xs text-gray-400">{{ jdatetime($event->created_at) }}</time>
                                     </div>
                                     <p class="mt-1 text-xs text-gray-500">{{ $event->user?->name ?? '—' }}</p>
-                                    @if ($event->before_value || $event->after_value)
+                                    @if ($auditChanges[$event->id] !== [])
                                         <details class="mt-2 rounded-lg bg-gray-50 p-3">
-                                            <summary class="cursor-pointer text-xs font-medium text-indigo-700">مشاهدهٔ قبل و بعد</summary>
-                                            <div class="mt-3 grid gap-3 md:grid-cols-2">
-                                                <div>
-                                                    <p class="mb-1 text-[11px] text-gray-400">قبل</p>
-                                                    <pre class="overflow-auto whitespace-pre-wrap break-all text-xs text-gray-600">{{ json_encode($event->before_value, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) }}</pre>
-                                                </div>
-                                                <div>
-                                                    <p class="mb-1 text-[11px] text-gray-400">بعد</p>
-                                                    <pre class="overflow-auto whitespace-pre-wrap break-all text-xs text-gray-600">{{ json_encode($event->after_value, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) }}</pre>
-                                                </div>
+                                            <summary class="cursor-pointer text-xs font-medium text-indigo-700">مشاهدهٔ تغییرات</summary>
+                                            <div class="mt-3 divide-y divide-gray-200/70">
+                                                @foreach ($auditChanges[$event->id] as $change)
+                                                    <div class="grid grid-cols-[minmax(6rem,0.7fr)_minmax(0,2fr)] items-center gap-3 py-2 first:pt-0 last:pb-0">
+                                                        <p class="text-xs font-medium text-gray-500">{{ $change['label'] }}</p>
+                                                        <div class="flex min-w-0 flex-wrap items-center gap-2 text-xs text-gray-700">
+                                                            @if ($change['before_status_color'])
+                                                                <x-badge :color="$change['before_status_color']">{{ $change['before'] }}</x-badge>
+                                                            @else
+                                                                <span class="break-words">{{ $change['before'] }}</span>
+                                                            @endif
+                                                            <span class="text-gray-400" aria-label="به">←</span>
+                                                            @if ($change['after_status_color'])
+                                                                <x-badge :color="$change['after_status_color']">{{ $change['after'] }}</x-badge>
+                                                            @else
+                                                                <span class="break-words">{{ $change['after'] }}</span>
+                                                            @endif
+                                                        </div>
+                                                    </div>
+                                                @endforeach
                                             </div>
                                         </details>
                                     @endif

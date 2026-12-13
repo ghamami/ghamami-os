@@ -186,6 +186,77 @@ class ProformaUiTest extends TestCase
         $this->assertSame('proforma_created', ActivityLog::query()->where('subject_id', $proforma->id)->firstOrFail()->action);
     }
 
+    public function test_timeline_renders_only_changed_fields_in_persian_tehran_time_without_mutating_audit_data(): void
+    {
+        config(['proformas.display_unit' => 'toman']);
+        $viewer = $this->operator(['proformas.view']);
+        $proforma = $this->makeProforma([
+            'number' => 'AUDIT-PRESENTATION',
+            'total_before_discount' => 100000,
+        ]);
+        $before = [
+            'due_at' => '2026-12-11T16:40:00.000000Z',
+            'note' => 'یادداشت قبلی',
+            'status' => Proforma::STATUS_PENDING,
+            'total_before_discount' => 100000,
+            'unchanged_private' => 'این مقدار نباید دیده شود',
+        ];
+        $after = [
+            'due_at' => '2026-12-11T16:50:00.000000Z',
+            'note' => '<script>alert(1)</script>',
+            'status' => Proforma::STATUS_IN_WAREHOUSE,
+            'total_before_discount' => 110000,
+            'unchanged_private' => 'این مقدار نباید دیده شود',
+        ];
+        $event = ActivityLog::query()->create([
+            'user_id' => $viewer->id,
+            'action' => 'proforma_sent_to_warehouse',
+            'subject_type' => 'proforma',
+            'subject_id' => $proforma->id,
+            'before_value' => $before,
+            'after_value' => $after,
+        ]);
+
+        $this->actingAs($viewer)->get(route('proformas.show', $proforma))
+            ->assertOk()
+            ->assertSee('تحویل به انبار ثبت شد')
+            ->assertSee('مهلت ارسال')
+            ->assertSee('یادداشت')
+            ->assertSee('وضعیت')
+            ->assertSee('در انتظار')
+            ->assertSee('در انبار')
+            ->assertSee('۲۰ آذر ۱۴۰۵ - ۲۰:۱۰')
+            ->assertSee('۲۰ آذر ۱۴۰۵ - ۲۰:۲۰')
+            ->assertSee('۱۱٬۰۰۰٫۰ تومان')
+            ->assertSee('&lt;script&gt;alert(1)&lt;/script&gt;', false)
+            ->assertDontSee('<script>alert(1)</script>', false)
+            ->assertDontSee('این مقدار نباید دیده شود')
+            ->assertDontSee('unchanged_private');
+
+        $this->assertSame($before, $event->fresh()->before_value);
+        $this->assertSame($after, $event->fresh()->after_value);
+    }
+
+    public function test_red_model_color_highlights_overdue_rows_and_detail_card(): void
+    {
+        $viewer = $this->operator(['proformas.view']);
+        $proforma = $this->makeProforma([
+            'number' => 'OVERDUE-RED',
+            'registered_at' => now(),
+            'due_at' => now()->subHour(),
+        ]);
+
+        $this->actingAs($viewer)->get(route('proformas.index'))
+            ->assertOk()
+            ->assertSee('border-s-4 border-red-500 bg-red-50/70 hover:bg-red-100/70', false);
+        $this->get(route('proformas.dashboard'))
+            ->assertOk()
+            ->assertSee('border-s-4 border-red-500 bg-red-50/70 hover:bg-red-100/70', false);
+        $this->get(route('proformas.show', $proforma))
+            ->assertOk()
+            ->assertSee('!border-red-400 !bg-red-50/70', false);
+    }
+
     public function test_site_and_sekan_rows_only_accept_schedule_updates_and_keep_accounting_fields_unchanged(): void
     {
         $operator = $this->operator(['proformas.view', 'proformas.schedule', 'proformas.manual']);
