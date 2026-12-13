@@ -9,6 +9,6 @@
     x-on:proforma-list-refresh.window="refreshList()"
 >
     <x-modal name="proforma-workflow" max-width="4xl" title="جزئیات پیش‌فاکتور">
-        <div x-ref="content" aria-live="polite"></div>
+        <div id="proforma-modal-content" aria-live="polite"></div>
     </x-modal>
 </div>
