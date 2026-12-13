@@ -18,45 +18,11 @@
     هنگام باز شدن، رویداد modal-opened با { name, payload } روی window ارسال می‌شود.
 --}}
 <div
-    x-data="{
-        open: false,
-        previousFocus: null,
-        show() {
-            this.previousFocus = document.activeElement;
-            this.open = true;
-            this.$nextTick(() => {
-                try {
-                    (this.$el.querySelector('[autofocus],button:not([disabled]),a[href],input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])') || this.$el).focus();
-                } catch (error) {
-                    console.warn('Modal focus initialization failed.', error);
-                }
-            });
-        },
-        hide() {
-            if (!this.open) return;
-            this.open = false;
-            this.$nextTick(() => {
-                this.previousFocus?.focus?.();
-                window.dispatchEvent(new CustomEvent('modal-closed', { detail: { name: '{{ $name }}' } }));
-            });
-        },
-        trap(event) {
-            let nodes = [];
-            try {
-                nodes = [...this.$el.querySelectorAll('button:not([disabled]),a[href],input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])')].filter(el => el.getClientRects().length > 0);
-            } catch (error) {
-                console.warn('Modal focus trap failed.', error);
-                return;
-            }
-            if (!nodes.length) { event.preventDefault(); this.$el.focus(); return; }
-            const first = nodes[0], last = nodes[nodes.length - 1];
-            if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
-            else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
-        }
-    }"
-    x-on:open-modal.window="if ($event.detail.name === '{{ $name }}') { show(); $nextTick(() => window.dispatchEvent(new CustomEvent('modal-opened', { detail: { name: '{{ $name }}', payload: $event.detail.payload } }))) }"
-    x-on:close-modal.window="if (!$event.detail || $event.detail.name === '{{ $name }}') hide()"
-    x-on:keydown.escape.window="if (open) window.closeModal('{{ $name }}')"
+    x-data="sharedModal"
+    data-modal-name="{{ $name }}"
+    x-on:open-modal.window="if ($event.detail.name === name) { show(); $nextTick(() => window.dispatchEvent(new CustomEvent('modal-opened', { detail: { name, payload: $event.detail.payload } }))) }"
+    x-on:close-modal.window="if (!$event.detail || $event.detail.name === name) hide()"
+    x-on:keydown.escape.window="if (open) window.closeModal(name)"
     x-on:keydown.tab="trap($event)"
     x-effect="document.body.classList.toggle('overflow-hidden', open)"
     x-show="open"

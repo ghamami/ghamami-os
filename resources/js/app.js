@@ -30,6 +30,7 @@ import proformaForm from './components/proformaForm';
 import proformaDetail from './components/proformaDetail';
 import proformaActivity from './components/proformaActivity';
 import proformaModal from './components/proformaModal';
+import sharedModal from './components/sharedModal';
 
 // ── Axios ─────────────────────────────────────────────────────────
 window.axios = axios;
@@ -80,6 +81,7 @@ Alpine.data('proformaForm', proformaForm);
 Alpine.data('proformaDetail', proformaDetail);
 Alpine.data('proformaActivity', proformaActivity);
 Alpine.data('proformaModal', proformaModal);
+Alpine.data('sharedModal', sharedModal);
 
 /**
  * x-digits روی input: ارقام فارسی/عربی را هنگام تایپ به لاتین تبدیل می‌کند

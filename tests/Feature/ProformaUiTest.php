@@ -436,7 +436,10 @@ class ProformaUiTest extends TestCase
         $proforma = $this->makeProforma(['number' => 'MODAL-LINK']);
 
         $this->actingAs($operator)->get(route('proformas.dashboard', ['open' => $proforma->id]))
-            ->assertOk()->assertSee('proformaModal')->assertSee('proforma-workflow');
+            ->assertOk()
+            ->assertSee('proformaModal')
+            ->assertSee('x-data="sharedModal"', false)
+            ->assertSee('data-modal-name="proforma-workflow"', false);
         $this->get(route('proformas.show', $proforma))
             ->assertRedirect(route('proformas.dashboard', ['open' => $proforma->id]));
         $this->getJson(route('proformas.create', ['modal' => 1]))
