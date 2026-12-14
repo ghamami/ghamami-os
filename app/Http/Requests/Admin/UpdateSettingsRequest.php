@@ -13,7 +13,7 @@ class UpdateSettingsRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
-        foreach (['shop_url', 'sms_unsubscribe_suffix', 'sms_currency', 'proformas.display_unit'] as $field) {
+        foreach (['shop_url', 'sms_unsubscribe_suffix', 'sms_currency', 'proformas.display_unit', 'proformas.sms_test_numbers', 'proformas.public_base_url'] as $field) {
             if (is_string($this->input($field))) {
                 $this->merge([$field => trim($this->input($field))]);
             }
@@ -35,6 +35,13 @@ class UpdateSettingsRequest extends FormRequest
             'proformas.price_valid_hours' => ['sometimes', 'integer', 'min:1', 'max:720'],
             'proformas.due_soon_minutes' => ['sometimes', 'integer', 'min:1', 'max:10080'],
             'proformas.display_unit' => ['sometimes', 'in:rial,toman'],
+            'proformas.sms_enabled' => ['sometimes', 'boolean'],
+            'proformas.sms_test_mode' => ['sometimes', 'boolean'],
+            'proformas.sms_test_numbers' => ['nullable', 'string', 'max:1000'],
+            'proformas.sms_daily_cap' => ['sometimes', 'integer', 'min:0', 'max:100000'],
+            'proformas.public_base_url' => ['sometimes', 'required', 'url', 'max:255'],
+            'proformas.reminder_enabled' => ['sometimes', 'boolean'],
+            'proformas.reminder_after_hours' => ['sometimes', 'integer', 'min:1', 'max:720'],
         ];
     }
 
@@ -53,6 +60,13 @@ class UpdateSettingsRequest extends FormRequest
             'proformas.price_valid_hours' => 'مدت اعتبار قیمت',
             'proformas.due_soon_minutes' => 'مهلت نزدیک به سررسید',
             'proformas.display_unit' => 'واحد نمایش مبلغ',
+            'proformas.sms_enabled' => 'فعال‌سازی پیامک پیش‌فاکتور',
+            'proformas.sms_test_mode' => 'حالت آزمایش پیامک',
+            'proformas.sms_test_numbers' => 'شماره‌های آزمایش پیامک',
+            'proformas.sms_daily_cap' => 'سقف روزانه پیامک پیش‌فاکتور',
+            'proformas.public_base_url' => 'نشانی عمومی انتخاب تحویل',
+            'proformas.reminder_enabled' => 'یادآوری انتخاب تحویل',
+            'proformas.reminder_after_hours' => 'فاصلهٔ یادآوری (ساعت)',
         ];
     }
 }

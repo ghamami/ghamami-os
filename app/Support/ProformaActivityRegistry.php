@@ -13,6 +13,9 @@ final class ProformaActivityRegistry
         'proforma_marked_sent' => 'ارسال پیش‌فاکتور ثبت شد',
         'proforma_cancelled' => 'پیش‌فاکتور لغو شد',
         'proforma_reverted' => 'وضعیت پیش‌فاکتور بازگردانی شد',
+        'proforma_delivery_preference_selected' => 'مشتری نوع تحویل را انتخاب کرد',
+        'proforma_notification_sent' => 'پیامک خودکار پیش‌فاکتور ارسال شد',
+        'proforma_notification_failed' => 'ارسال پیامک پیش‌فاکتور ناموفق بود',
     ];
 
     /** @return array<string, string> */

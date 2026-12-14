@@ -9,6 +9,7 @@ final class ChannelResult
         public readonly bool $ok,
         public readonly string $message = '',
         public readonly ?string $ref = null,
+        public readonly bool $retryable = false,
     ) {}
 
     public static function sent(?string $ref = null): self
@@ -16,8 +17,8 @@ final class ChannelResult
         return new self(true, '', $ref);
     }
 
-    public static function failed(string $message): self
+    public static function failed(string $message, bool $retryable = false): self
     {
-        return new self(false, $message);
+        return new self(false, $message, null, $retryable);
     }
 }

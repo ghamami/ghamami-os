@@ -44,6 +44,47 @@
                     </div>
                 </x-card>
 
+                <x-card title="پیامک خودکار پیش‌فاکتور" subtitle="تنظیمات پیامک و انتخاب نوع تحویل؛ کلید ارسال به‌صورت پیش‌فرض خاموش است.">
+                    <div class="grid gap-5 sm:grid-cols-2">
+                        <label class="flex items-center gap-3">
+                            <input type="checkbox" x-model="form['proformas.sms_enabled']" class="rounded border-gray-300 text-indigo-600">
+                            <span class="text-sm font-medium">فعال‌سازی ارسال خودکار پیامک</span>
+                        </label>
+                        <label class="flex items-center gap-3">
+                            <input type="checkbox" x-model="form['proformas.sms_test_mode']" class="rounded border-gray-300 text-indigo-600">
+                            <span class="text-sm font-medium">حالت آزمایش (ارسال فقط به شماره‌های آزمایش)</span>
+                        </label>
+                        <div>
+                            <label class="label" for="s-proforma-test-numbers">{{ __('settings.fields.proformas.sms_test_numbers') }}</label>
+                            <textarea id="s-proforma-test-numbers" rows="2" x-model="form['proformas.sms_test_numbers']" class="input"></textarea>
+                            <p class="mt-1 text-xs text-gray-400">{{ __('settings.hints.proformas.sms_test_numbers') }}</p>
+                            <p class="mt-1 text-xs text-red-600" x-text="error('proformas.sms_test_numbers')"></p>
+                        </div>
+                        <div>
+                            <label class="label" for="s-proforma-daily-cap">{{ __('settings.fields.proformas.sms_daily_cap') }}</label>
+                            <input id="s-proforma-daily-cap" type="number" min="0" x-model.number="form['proformas.sms_daily_cap']" class="input" dir="ltr">
+                            <p class="mt-1 text-xs text-gray-400">{{ __('settings.hints.proformas.sms_daily_cap') }}</p>
+                            <p class="mt-1 text-xs text-red-600" x-text="error('proformas.sms_daily_cap')"></p>
+                        </div>
+                        <div class="sm:col-span-2">
+                            <label class="label" for="s-proforma-public-url">{{ __('settings.fields.proformas.public_base_url') }}</label>
+                            <input id="s-proforma-public-url" type="url" x-model="form['proformas.public_base_url']" class="input" dir="ltr">
+                            <p class="mt-1 text-xs text-gray-400">{{ __('settings.hints.proformas.public_base_url') }}</p>
+                            <p class="mt-1 text-xs text-red-600" x-text="error('proformas.public_base_url')"></p>
+                        </div>
+                        <label class="flex items-center gap-3">
+                            <input type="checkbox" x-model="form['proformas.reminder_enabled']" class="rounded border-gray-300 text-indigo-600">
+                            <span class="text-sm font-medium">{{ __('settings.fields.proformas.reminder_enabled') }}</span>
+                        </label>
+                        <div>
+                            <label class="label" for="s-proforma-reminder-hours">{{ __('settings.fields.proformas.reminder_after_hours') }}</label>
+                            <input id="s-proforma-reminder-hours" type="number" min="1" max="720" x-model.number="form['proformas.reminder_after_hours']" class="input" dir="ltr">
+                            <p class="mt-1 text-xs text-gray-400">{{ __('settings.hints.proformas.reminder_after_hours') }}</p>
+                            <p class="mt-1 text-xs text-red-600" x-text="error('proformas.reminder_after_hours')"></p>
+                        </div>
+                    </div>
+                </x-card>
+
                 <x-card :title="__('settings.sections.messaging')" :subtitle="__('settings.sections.messaging_sub')">
                     <div class="grid gap-5 sm:grid-cols-2">
                         <div class="sm:col-span-2">

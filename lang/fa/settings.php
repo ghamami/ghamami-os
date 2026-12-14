@@ -25,6 +25,13 @@ return [
         'messaging_batch_max' => 'سقف گیرنده در ارسال گروهی',
         'sms_price_per_part' => 'تعرفه‌ی هر بخش پیامک',
         'sms_currency' => 'واحد پول هزینه',
+        'proformas.sms_enabled' => 'فعال‌سازی پیامک پیش‌فاکتور',
+        'proformas.sms_test_mode' => 'حالت آزمایش',
+        'proformas.sms_test_numbers' => 'شماره‌های آزمایش',
+        'proformas.sms_daily_cap' => 'سقف روزانه پیامک پیش‌فاکتور',
+        'proformas.public_base_url' => 'نشانی پایهٔ عمومی',
+        'proformas.reminder_enabled' => 'یادآوری انتخاب نوع تحویل',
+        'proformas.reminder_after_hours' => 'فاصلهٔ یادآوری (ساعت)',
     ],
 
     'hints' => [
@@ -37,6 +44,13 @@ return [
         'messaging_batch_max' => 'حداکثر تعداد مشتری قابل انتخاب در هر نوبت ارسال گروهی.',
         'sms_price_per_part' => 'برای نمایش هزینه‌ی تقریبی زیر کادر نوشتن پیامک کارشناس (۰ = نمایش بدون مبلغ).',
         'sms_currency' => 'مثلاً «تومان» یا «ریال».',
+        'proformas.sms_enabled' => 'کلید اصلی ارسال خودکار؛ پیش‌فرض خاموش است. پیام‌های قدیمیِ ردشده بعداً ارسال نمی‌شوند.',
+        'proformas.sms_test_mode' => 'در حالت روشن، پیام‌ها فقط به شماره‌های آزمایش فرستاده می‌شوند.',
+        'proformas.sms_test_numbers' => 'شماره‌ها را با ویرگول یا خط جدید جدا کنید.',
+        'proformas.sms_daily_cap' => 'صفر یعنی بدون سقف؛ برای جلوگیری از ارسال انبوه ناخواسته.',
+        'proformas.public_base_url' => 'دامنهٔ عمومی سایت برای ساخت لینک /c/{token}.',
+        'proformas.reminder_enabled' => 'یادآوری فقط برای ثبت‌هایی که پیامک ثبت موفق دارند و تحویل انتخاب نشده ارسال می‌شود.',
+        'proformas.reminder_after_hours' => 'پس از چند ساعت از ارسال موفق پیام ثبت، یک یادآوری فرستاده شود.',
     ],
 
     'integrations' => [

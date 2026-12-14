@@ -32,6 +32,7 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ProformaController;
 use App\Http\Controllers\ProformaActivityController;
+use App\Http\Controllers\PublicProformaDeliveryController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('guest')->group(function () {
@@ -39,6 +40,11 @@ Route::middleware('guest')->group(function () {
     Route::post('/login', [LoginController::class, 'store'])
         ->middleware('throttle:20,1')
         ->name('login.store');
+});
+
+Route::middleware('throttle:20,1')->prefix('c')->name('public.proforma-delivery.')->group(function () {
+    Route::get('/{token}', [PublicProformaDeliveryController::class, 'show'])->name('show');
+    Route::post('/{token}', [PublicProformaDeliveryController::class, 'store'])->middleware('throttle:10,1')->name('store');
 });
 
 Route::middleware(['auth', 'active', 'custom-role-active'])->group(function () {

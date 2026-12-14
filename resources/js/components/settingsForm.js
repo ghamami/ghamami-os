@@ -19,6 +19,15 @@ export default (config) => ({
             shop_url: this.form.shop_url ?? '',
             sms_unsubscribe_suffix: this.form.sms_unsubscribe_suffix ?? '',
             messaging_batch_max: Number(this.form.messaging_batch_max),
+            proformas: {
+                sms_enabled: Boolean(this.form['proformas.sms_enabled']),
+                sms_test_mode: Boolean(this.form['proformas.sms_test_mode']),
+                sms_test_numbers: this.form['proformas.sms_test_numbers'] ?? '',
+                sms_daily_cap: Number(this.form['proformas.sms_daily_cap'] ?? 0),
+                public_base_url: this.form['proformas.public_base_url'] ?? '',
+                reminder_enabled: Boolean(this.form['proformas.reminder_enabled']),
+                reminder_after_hours: Number(this.form['proformas.reminder_after_hours'] ?? 24),
+            },
         };
 
         const res = await api('put', config.updateUrl, payload);

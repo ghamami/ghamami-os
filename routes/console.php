@@ -13,3 +13,8 @@ Schedule::command('crm:sync --trigger=schedule')
 Schedule::command('customers:expire-idle')
     ->dailyAt('03:00')
     ->when(fn () => (int) config('pigir.idle_days') > 0);
+
+Schedule::command('proformas:send-reminders')
+    ->hourly()
+    ->withoutOverlapping(55)
+    ->when(fn () => (bool) config('proformas.reminder_enabled'));

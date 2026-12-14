@@ -6,6 +6,7 @@ use App\Services\AuditLogger;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -45,6 +46,9 @@ class Proforma extends Model
         'customer_id',
         'customer_name',
         'customer_mobile',
+        'delivery_preference',
+        'delivery_preference_at',
+        'delivery_preference_by',
         'source',
         'total_before_discount',
         'registered_at',
@@ -124,6 +128,16 @@ class Proforma extends Model
     public function updater(): BelongsTo
     {
         return $this->belongsTo(User::class, 'updated_by');
+    }
+
+    public function notifications(): HasMany
+    {
+        return $this->hasMany(ProformaNotification::class);
+    }
+
+    public function deliveryTokens(): HasMany
+    {
+        return $this->hasMany(ProformaDeliveryToken::class);
     }
 
     protected function registeredAt(): Attribute

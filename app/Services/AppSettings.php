@@ -38,6 +38,13 @@ final class AppSettings
             'proformas.price_valid_hours' => ['config' => 'proformas.price_valid_hours', 'type' => 'int'],
             'proformas.due_soon_minutes' => ['config' => 'proformas.due_soon_minutes', 'type' => 'int'],
             'proformas.display_unit' => ['config' => 'proformas.display_unit', 'type' => 'string'],
+            'proformas.sms_enabled' => ['config' => 'proformas.sms_enabled', 'type' => 'bool'],
+            'proformas.sms_test_mode' => ['config' => 'proformas.sms_test_mode', 'type' => 'bool'],
+            'proformas.sms_test_numbers' => ['config' => 'proformas.sms_test_numbers', 'type' => 'string'],
+            'proformas.sms_daily_cap' => ['config' => 'proformas.sms_daily_cap', 'type' => 'int'],
+            'proformas.public_base_url' => ['config' => 'proformas.public_base_url', 'type' => 'string'],
+            'proformas.reminder_enabled' => ['config' => 'proformas.reminder_enabled', 'type' => 'bool'],
+            'proformas.reminder_after_hours' => ['config' => 'proformas.reminder_after_hours', 'type' => 'int'],
         ];
     }
 
@@ -151,10 +158,11 @@ final class AppSettings
         }
     }
 
-    private function cast(mixed $value, string $type): int|string
+    private function cast(mixed $value, string $type): bool|int|string
     {
         return match ($type) {
             'int' => (int) $value,
+            'bool' => filter_var($value, FILTER_VALIDATE_BOOL),
             default => trim((string) ($value ?? '')),
         };
     }

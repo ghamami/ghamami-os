@@ -1,0 +1,29 @@
+<?php
+
+namespace App\Jobs;
+
+use App\Models\ProformaNotification;
+use App\Services\ProformaNotificationService;
+use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Foundation\Bus\Dispatchable;
+use Illuminate\Queue\InteractsWithQueue;
+use Illuminate\Queue\SerializesModels;
+
+class SendProformaNotificationJob implements ShouldQueue
+{
+    use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
+
+    public int $tries = 1;
+
+    public function __construct(public int $notificationId) {}
+
+    public function handle(ProformaNotificationService $service): void
+    {
+        $result = $service->send($this->notificationId);
+
+        if ($result === 'retry') {
+            self::dispatch($this->notificationId)->delay(now()->addSeconds(30));
+        }
+    }
+}

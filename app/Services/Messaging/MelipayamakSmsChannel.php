@@ -61,7 +61,10 @@ final class MelipayamakSmsChannel implements MessageChannel
         }
 
         if (! $response->successful()) {
-            return ChannelResult::failed('ملی‌پیامک خطا برگرداند (HTTP '.$response->status().').');
+            return ChannelResult::failed(
+                'ملی‌پیامک خطا برگرداند (HTTP '.$response->status().').',
+                $response->status() === 429 || $response->serverError(),
+            );
         }
 
         $value = trim((string) $response->json('Value'));
