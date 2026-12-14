@@ -10,7 +10,6 @@ use App\Services\Messaging\MelipayamakSmsChannel;
 use App\Services\Messaging\ChannelResult;
 use App\Services\PhoneNormalizer;
 use Illuminate\Support\Facades\DB;
-use Throwable;
 
 final class ProformaNotificationService
 {
@@ -92,11 +91,14 @@ final class ProformaNotificationService
             $link = app(ProformaDeliveryTokenService::class)->issue($proforma)['url'];
         }
 
-        $body = strtr($template->body, [
+        $values = [
             '{number}' => $proforma->number,
             '{status}' => $this->statusLabel($proforma),
             '{link}' => $link ?? '',
-        ]);
+            '{name}' => $proforma->customer_name ?: 'مشتری',
+            '{first_name}' => $proforma->customer?->first_name ?: 'مشتری',
+        ];
+        $body = strtr($template->body, $values);
         $body = trim(preg_replace('/[ \t]+/', ' ', $body) ?? $body);
 
         $recipients = $this->recipients($proforma);
@@ -108,22 +110,54 @@ final class ProformaNotificationService
 
         /** @var MelipayamakSmsChannel $channel */
         $channel = app(MelipayamakSmsChannel::class);
+        $patternId = trim((string) $template->provider_pattern_id);
+        $patternArgs = [];
+        if ($patternId !== '') {
+            foreach (array_filter(array_map('trim', explode(',', (string) $template->provider_pattern_args))) as $argument) {
+                $placeholder = '{'.$argument.'}';
+                if (! array_key_exists($placeholder, $values)) {
+                    $this->finish(
+                        $notification,
+                        ProformaNotification::STATUS_FAILED,
+                        'pattern_argument_missing',
+                        'متغیر الگوی پیامک ناشناخته است: '.$argument,
+                    );
+                    return null;
+                }
+                $patternArgs[] = $values[$placeholder];
+            }
+        }
+
         $results = [];
         foreach ($recipients as $phone) {
-            $results[] = $channel->send($phone, $body);
+            $results[] = $patternId !== ''
+                ? $channel->sendPattern($phone, $patternId, $patternArgs)
+                : $channel->send($phone, $body);
         }
 
         $successes = array_filter($results, fn (ChannelResult $result) => $result->ok);
         $failures = array_values(array_filter($results, fn (ChannelResult $result) => ! $result->ok));
+        $refs = array_values(array_filter(array_map(fn (ChannelResult $result) => $result->ref, $successes)));
+        $providerRef = $refs === [] ? null : implode(',', array_slice($refs, 0, 3));
+
+        if (collect($failures)->contains(fn (ChannelResult $result) => $result->uncertain)) {
+            $this->finish(
+                $notification,
+                ProformaNotification::STATUS_UNCERTAIN,
+                'uncertain',
+                'پاسخ قطعی از ارائه‌دهنده دریافت نشد؛ برای جلوگیری از ارسال تکراری، retry خودکار انجام نشد.',
+                $providerRef,
+            );
+            return null;
+        }
 
         if ($successes !== []) {
-            $refs = array_values(array_filter(array_map(fn (ChannelResult $result) => $result->ref, $successes)));
             $this->finish(
                 $notification,
                 ProformaNotification::STATUS_SENT,
                 null,
                 null,
-                $refs === [] ? null : implode(',', array_slice($refs, 0, 3)),
+                $providerRef,
             );
             return null;
         }
@@ -169,6 +203,41 @@ final class ProformaNotificationService
             });
 
         return $count;
+    }
+
+    public function requestManualRetry(int $notificationId): bool
+    {
+        $notification = DB::transaction(function () use ($notificationId) {
+            $row = ProformaNotification::query()->lockForUpdate()->find($notificationId);
+            if (! $row || $row->status !== ProformaNotification::STATUS_UNCERTAIN) {
+                return null;
+            }
+
+            $row->forceFill([
+                'status' => ProformaNotification::STATUS_PENDING,
+                'error_code' => 'manual_retry_requested',
+                'error' => null,
+                'retryable' => false,
+            ])->save();
+
+            app(AuditLogger::class)->record(
+                'proforma_notification_manual_retry_requested',
+                'proforma',
+                (int) $row->proforma_id,
+                before: ['status' => ProformaNotification::STATUS_UNCERTAIN],
+                after: ['type' => $row->type, 'status' => ProformaNotification::STATUS_PENDING],
+            );
+
+            return $row;
+        });
+
+        if (! $notification) {
+            return false;
+        }
+
+        SendProformaNotificationJob::dispatch($notification->id)->afterCommit();
+
+        return true;
     }
 
     private function claim(int $id): ?ProformaNotification

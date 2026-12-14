@@ -16,6 +16,8 @@ final class ProformaActivityRegistry
         'proforma_delivery_preference_selected' => 'مشتری نوع تحویل را انتخاب کرد',
         'proforma_notification_sent' => 'پیامک خودکار پیش‌فاکتور ارسال شد',
         'proforma_notification_failed' => 'ارسال پیامک پیش‌فاکتور ناموفق بود',
+        'proforma_notification_uncertain' => 'وضعیت ارسال پیامک نامشخص است',
+        'proforma_notification_manual_retry_requested' => 'retry دستی پیامک درخواست شد',
     ];
 
     /** @return array<string, string> */

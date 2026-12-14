@@ -40,7 +40,12 @@ class MessageTemplateController extends Controller
 
     private function save(MessageTemplate $template, TemplateRequest $request): MessageTemplate
     {
-        $template->fill(['title' => $request->validated('title'), 'body' => $request->validated('body')]);
+        $template->fill([
+            'title' => $request->validated('title'),
+            'body' => $request->validated('body'),
+            'provider_pattern_id' => $request->validated('provider_pattern_id'),
+            'provider_pattern_args' => $request->validated('provider_pattern_args'),
+        ]);
 
         if ($request->boolean('is_site_link')) {
             // purpose یکتاست: ابتدا از قالب قبلی برداشته می‌شود

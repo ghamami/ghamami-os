@@ -4,7 +4,9 @@ namespace App\Services\Messaging;
 
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
+use Throwable;
 
 /**
  * پیامک از طریق REST ملی‌پیامک: POST {base}/SendSMS (فرم: username, password, to, from, text).
@@ -80,6 +82,61 @@ final class MelipayamakSmsChannel implements MessageChannel
         return ChannelResult::failed(self::ERRORS[$code] ?? 'ارسال پیامک ناموفق بود'.($value !== '' ? " (کد {$value})" : '').'.');
     }
 
+    /**
+     * ارسال با الگوی اشتراکی ملی‌پیامک. کلید فقط در URL درخواست قرار می‌گیرد و
+     * در log/exception بازتاب داده نمی‌شود؛ اعتبارسنجی TLS صریحاً روشن است.
+     *
+     * @param  array<int, string>  $args
+     */
+    public function sendPattern(string $phone, string $bodyId, array $args): ChannelResult
+    {
+        $key = trim((string) config('messaging.sms.pattern_key'));
+        if ($key === '') {
+            return ChannelResult::failed('کلید الگوی ملی‌پیامک پیکربندی نشده است.');
+        }
+
+        $base = rtrim((string) config('messaging.sms.pattern_url'), '/');
+        if (! str_starts_with($base, 'https://') || str_contains($base, $key)) {
+            return ChannelResult::failed('نشانی امن سرویس الگوی ملی‌پیامک معتبر نیست.');
+        }
+
+        Log::info('Melipayamak pattern SMS request', [
+            'api_key' => $this->maskSecret($key),
+            'to' => $this->maskPhone($phone),
+            'args_count' => count($args),
+        ]);
+
+        try {
+            $response = Http::withOptions(['verify' => true])
+                ->acceptJson()
+                ->asJson()
+                ->timeout(min(5, max(1, (int) config('messaging.sms.timeout', 5))))
+                ->post($base.'/'.rawurlencode($key), [
+                    'bodyId' => $bodyId,
+                    'to' => $phone,
+                    'args' => array_values($args),
+                ]);
+        } catch (ConnectionException) {
+            return ChannelResult::uncertain('پاسخ قطعی از ملی‌پیامک دریافت نشد؛ وضعیت ارسال نامشخص است و ارسال خودکار تکرار نمی‌شود.');
+        } catch (Throwable) {
+            // Exceptionهای HTTP ممکن است URL درخواست (و کلید) را در message داشته باشند.
+            return ChannelResult::uncertain('پاسخ قطعی از ملی‌پیامک دریافت نشد؛ وضعیت ارسال نامشخص است و ارسال خودکار تکرار نمی‌شود.');
+        }
+
+        $recId = $response->json('recId');
+        if ($response->successful() && $this->validPositiveId($recId)) {
+            return ChannelResult::sent((string) $recId);
+        }
+
+        $status = $response->json('status');
+        if (is_scalar($status) && trim((string) $status) !== '') {
+            $safeStatus = mb_substr(str_replace($key, $this->maskSecret($key), trim((string) $status)), 0, 200);
+            return ChannelResult::failed('ملی‌پیامک: '.$safeStatus);
+        }
+
+        return ChannelResult::uncertain('پاسخ ملی‌پیامک قابل تشخیص نیست؛ وضعیت ارسال نامشخص است و ارسال خودکار تکرار نمی‌شود.');
+    }
+
     /** موجودی پنل (برای تست اتصال، بدون ارسال). */
     public function credit(): ChannelResult
     {
@@ -127,5 +184,29 @@ final class MelipayamakSmsChannel implements MessageChannel
                 'username' => (string) config('messaging.sms.username'),
                 'password' => (string) config('messaging.sms.password'),
             ] + $data);
+    }
+
+    private function validPositiveId(mixed $value): bool
+    {
+        if (! is_int($value) && ! (is_string($value) && preg_match('/^[0-9]+$/D', $value))) {
+            return false;
+        }
+
+        return (int) $value > 0;
+    }
+
+    private function maskSecret(string $secret): string
+    {
+        $length = strlen($secret);
+        if ($length <= 4) {
+            return str_repeat('*', $length);
+        }
+
+        return substr($secret, 0, 2).str_repeat('*', min(12, $length - 4)).substr($secret, -2);
+    }
+
+    private function maskPhone(string $phone): string
+    {
+        return strlen($phone) < 7 ? '***' : substr($phone, 0, 3).'****'.substr($phone, -4);
     }
 }

@@ -1,6 +1,12 @@
 import { api } from '../api';
 
-const blank = () => ({ title: '', body: '', is_site_link: false });
+const blank = () => ({
+    title: '',
+    body: '',
+    is_site_link: false,
+    provider_pattern_id: '',
+    provider_pattern_args: '',
+});
 
 /** فرم ساخت/ویرایش قالب پیام داخل Modal */
 export default (config) => ({
@@ -34,7 +40,13 @@ export default (config) => ({
         if (t) {
             this.mode = 'edit';
             this.id = t.id;
-            this.form = { title: t.title, body: t.body, is_site_link: t.purpose === 'site_link' };
+            this.form = {
+                title: t.title,
+                body: t.body,
+                is_site_link: t.purpose === 'site_link',
+                provider_pattern_id: t.provider_pattern_id ?? '',
+                provider_pattern_args: t.provider_pattern_args ?? '',
+            };
         } else {
             this.mode = 'create';
             this.id = null;

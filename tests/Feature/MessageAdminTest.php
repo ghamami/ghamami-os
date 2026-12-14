@@ -20,6 +20,9 @@ class MessageAdminTest extends TestCase
         parent::setUp();
 
         $this->withoutVite();
+        // The migrations seed built-in proforma templates; these tests exercise
+        // CRUD in an otherwise empty template catalog.
+        MessageTemplate::query()->delete();
         $this->admin = User::factory()->admin()->create();
     }
 
@@ -43,6 +46,22 @@ class MessageAdminTest extends TestCase
         $template = MessageTemplate::firstOrFail();
         $this->assertSame('پیگیری', $template->title);
         $this->assertNull($template->purpose);
+    }
+
+    public function test_admin_can_save_pattern_body_id_and_ordered_arguments(): void
+    {
+        $this->actingAs($this->admin)->postJson(route('admin.templates.store'), $this->data([
+            'provider_pattern_id' => 'body-123',
+            'provider_pattern_args' => 'number,link',
+        ]))->assertCreated();
+
+        $template = MessageTemplate::query()->where('title', 'پیگیری')->firstOrFail();
+        $this->assertSame('body-123', $template->provider_pattern_id);
+        $this->assertSame('number,link', $template->provider_pattern_args);
+
+        $this->actingAs($this->admin)->postJson(route('admin.templates.store'), $this->data([
+            'provider_pattern_args' => 'number,link;secret',
+        ]))->assertStatus(422);
     }
 
     public function test_marking_a_template_as_site_link_moves_the_role(): void

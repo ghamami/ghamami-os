@@ -11,6 +11,7 @@ class ProformaNotification extends Model
     public const STATUS_SENDING = 'sending';
     public const STATUS_SENT = 'sent';
     public const STATUS_FAILED = 'failed';
+    public const STATUS_UNCERTAIN = 'uncertain';
     public const STATUS_SKIPPED = 'skipped';
 
     protected $guarded = [];

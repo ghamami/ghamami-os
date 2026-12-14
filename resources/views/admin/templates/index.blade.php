@@ -14,7 +14,7 @@
 @section('content')
     @php
         $templateItems = $templates->mapWithKeys(fn ($t) => [
-            $t->id => $t->only(['id', 'title', 'body', 'purpose']),
+            $t->id => $t->only(['id', 'title', 'body', 'purpose', 'provider_pattern_id', 'provider_pattern_args']),
         ])->all();
     @endphp
 
@@ -36,7 +36,7 @@
 
                     @foreach ($templates as $template)
                         @php
-                            $templatePayload = $template->only(['id', 'title', 'body', 'purpose']);
+                            $templatePayload = $template->only(['id', 'title', 'body', 'purpose', 'provider_pattern_id', 'provider_pattern_args']);
                         @endphp
                         <tr>
                             <td class="td font-medium text-gray-800">{{ $template->title }}</td>
@@ -82,6 +82,21 @@
                         <p class="text-gray-400"><span x-fa-text="length"></span> {{ __('messaging.templates.form.chars', ['n' => '']) }}</p>
                     </div>
                     <p class="mt-2 text-xs leading-6 text-gray-400">{{ __('messaging.templates.form.sms_note') }}</p>
+                </div>
+
+                <div class="grid gap-4 sm:grid-cols-2">
+                    <div>
+                        <label class="label" for="template-pattern-id">شناسهٔ الگو (bodyId)</label>
+                        <input id="template-pattern-id" type="text" x-model="form.provider_pattern_id" class="input" maxlength="100" dir="ltr">
+                        <p class="mt-1 text-xs text-gray-500">خالی باشد، ارسال متن آزاد استفاده می‌شود.</p>
+                        <p class="mt-1 text-xs text-red-600" x-text="error('provider_pattern_id')"></p>
+                    </div>
+                    <div>
+                        <label class="label" for="template-pattern-args">ترتیب متغیرهای الگو</label>
+                        <input id="template-pattern-args" type="text" x-model="form.provider_pattern_args" class="input" placeholder="number,link" dir="ltr">
+                        <p class="mt-1 text-xs text-gray-500">نام‌ها باید مطابق متغیرهای متن قالب باشند؛ ترتیب با ویرگول جدا شود.</p>
+                        <p class="mt-1 text-xs text-red-600" x-text="error('provider_pattern_args')"></p>
+                    </div>
                 </div>
 
                 <label class="flex cursor-pointer items-start gap-2.5 text-sm text-gray-700">
