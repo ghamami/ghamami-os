@@ -21,3 +21,26 @@ yarn-error.log
 /.nova
 /.vscode
 /.zed
+
+# Database and backup protection
+/database/*.sqlite*
+/database/*.db
+*.sql
+*.sql.gz
+*.bak
+
+# Laravel logs and runtime files
+/storage/logs/*.log
+/storage/framework/cache/**
+/storage/framework/sessions/**
+/storage/framework/testing/**
+/storage/framework/views/**
+
+# Local project archives
+pigir-app.zip
+/public/build.zip
+
+# Temporary files
+*.tmp
+.DS_Store
+Thumbs.db
