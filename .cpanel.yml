@@ -1,0 +1,18 @@
+---
+deployment:
+  tasks:
+    - export DEPLOYPATH=/home3/wffpvqrg/pigir-app/
+    - export PUBLICPATH=/home3/wffpvqrg/public_html/
+
+    - /bin/cp -R app "$DEPLOYPATH"
+    - /bin/cp -R config "$DEPLOYPATH"
+    - /bin/cp -R database "$DEPLOYPATH"
+    - /bin/cp -R lang "$DEPLOYPATH"
+    - /bin/cp -R resources "$DEPLOYPATH"
+    - /bin/cp -R routes "$DEPLOYPATH"
+
+    - /bin/cp bootstrap/app.php "$DEPLOYPATH"bootstrap/app.php
+    - /bin/cp bootstrap/providers.php "$DEPLOYPATH"bootstrap/providers.php
+
+    - /bin/mkdir -p "$PUBLICPATH"build
+    - /bin/cp -R public/build/. "$PUBLICPATH"build/
