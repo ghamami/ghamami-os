@@ -1,0 +1,17 @@
+{
+  "resources/css/app.css": {
+    "file": "assets/app-CUWXbviw.css",
+    "src": "resources/css/app.css",
+    "isEntry": true
+  },
+  "resources/fonts/vazirmatn/Vazirmatn-variable.woff2": {
+    "file": "assets/Vazirmatn-variable-BeciDpKm.woff2",
+    "src": "resources/fonts/vazirmatn/Vazirmatn-variable.woff2"
+  },
+  "resources/js/app.js": {
+    "file": "assets/app-CyWCHPjq.js",
+    "name": "app",
+    "src": "resources/js/app.js",
+    "isEntry": true
+  }
+}

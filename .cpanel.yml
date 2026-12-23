@@ -4,15 +4,20 @@ deployment:
     - export DEPLOYPATH=/home3/wffpvqrg/pigir-app/
     - export PUBLICPATH=/home3/wffpvqrg/public_html/
 
-    - /bin/cp -R app "$DEPLOYPATH"
-    - /bin/cp -R config "$DEPLOYPATH"
-    - /bin/cp -R database "$DEPLOYPATH"
-    - /bin/cp -R lang "$DEPLOYPATH"
-    - /bin/cp -R resources "$DEPLOYPATH"
-    - /bin/cp -R routes "$DEPLOYPATH"
+    - /bin/mkdir -p "$DEPLOYPATH/app" "$DEPLOYPATH/config" "$DEPLOYPATH/database" "$DEPLOYPATH/lang" "$DEPLOYPATH/resources" "$DEPLOYPATH/routes" "$DEPLOYPATH/public/build" "$PUBLICPATH/build"
 
-    - /bin/cp bootstrap/app.php "$DEPLOYPATH"bootstrap/app.php
-    - /bin/cp bootstrap/providers.php "$DEPLOYPATH"bootstrap/providers.php
+    - /bin/cp -R app/. "$DEPLOYPATH/app/"
+    - /bin/cp -R config/. "$DEPLOYPATH/config/"
+    - /bin/cp -R database/. "$DEPLOYPATH/database/"
+    - /bin/cp -R lang/. "$DEPLOYPATH/lang/"
+    - /bin/cp -R resources/. "$DEPLOYPATH/resources/"
+    - /bin/cp -R routes/. "$DEPLOYPATH/routes/"
 
-    - /bin/mkdir -p "$PUBLICPATH"build
-    - /bin/cp -R public/build/. "$PUBLICPATH"build/
+    - /bin/cp bootstrap/app.php "$DEPLOYPATH/bootstrap/app.php"
+    - /bin/cp bootstrap/providers.php "$DEPLOYPATH/bootstrap/providers.php"
+
+    - /bin/cp -R public/build/. "$DEPLOYPATH/public/build/"
+    - /bin/cp -R public/build/. "$PUBLICPATH/build/"
+
+    - /bin/cp public/favicon.ico "$PUBLICPATH/favicon.ico"
+    - /bin/cp public/robots.txt "$PUBLICPATH/robots.txt"

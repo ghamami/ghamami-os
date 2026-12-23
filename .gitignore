@@ -54,3 +54,7 @@ yarn-error.log
 /tests/Feature/*.bak_*
 /tests/Feature/*.bom-backup
 /pigir-app.zip
+
+# Include production Vite build in deployment repository
+!/public/build/
+!/public/build/**
