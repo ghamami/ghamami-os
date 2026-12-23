@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Services\AuditLogger;
+use App\Services\ProformaDeliveryTokenService;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -49,6 +50,7 @@ class Proforma extends Model
         'delivery_preference',
         'delivery_preference_at',
         'delivery_preference_by',
+        'delivery_address',
         'source',
         'total_before_discount',
         'registered_at',
@@ -69,6 +71,7 @@ class Proforma extends Model
             'customer_id' => 'integer',
             'total_before_discount' => 'integer',
             'registered_at' => 'datetime',
+            'delivery_preference_at' => 'datetime',
             'due_at' => 'datetime',
             'warehouse_at' => 'datetime',
             'sent_at' => 'datetime',
@@ -113,6 +116,10 @@ class Proforma extends Model
         static::updating(function (Proforma $proforma) {
             $proforma->updated_by = auth()->id() ?? $proforma->updated_by;
         });
+
+        static::created(function (Proforma $proforma) {
+            app(ProformaDeliveryTokenService::class)->ensureIssued($proforma);
+        });
     }
 
     public function customer(): BelongsTo
@@ -138,6 +145,11 @@ class Proforma extends Model
     public function deliveryTokens(): HasMany
     {
         return $this->hasMany(ProformaDeliveryToken::class);
+    }
+
+    public function items(): HasMany
+    {
+        return $this->hasMany(ProformaItem::class);
     }
 
     protected function registeredAt(): Attribute

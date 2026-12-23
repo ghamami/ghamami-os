@@ -2,6 +2,16 @@
 
 return [
     'title' => 'پیش‌فاکتور و ارسال',
+    'delivery' => [
+        'preference' => 'وضعیت تحویل',
+        'selected_at' => 'زمان انتخاب نوع تحویل',
+        'address' => 'نشانی تحویل',
+        'preferences' => [
+            'unknown' => 'در انتظار انتخاب مشتری',
+            'pickup' => 'تحویل حضوری',
+            'shipping' => 'ارسال سفارش',
+        ],
+    ],
     'dashboard' => 'داشبورد پیش‌فاکتورها',
     'list' => 'فهرست پیش‌فاکتورها',
     'create' => 'ثبت دستی پیش‌فاکتور',
@@ -65,6 +75,8 @@ return [
         'customer_search' => 'جستجو در مشتریان CRM',
         'customer_name' => 'نام مشتری',
         'customer_mobile' => 'موبایل مشتری',
+        'delivery_preference' => 'نوع تحویل',
+        'delivery_preference_at' => 'زمان انتخاب نوع تحویل',
         'total' => 'مبلغ قبل از تخفیف (ریال)',
         'due_at' => 'مهلت ارسال',
         'note' => 'یادداشت',

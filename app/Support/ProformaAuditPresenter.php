@@ -13,6 +13,7 @@ final class ProformaAuditPresenter
         'warehouse_at',
         'sent_at',
         'cancelled_at',
+        'delivery_preference_at',
     ];
 
     /**
@@ -79,6 +80,13 @@ final class ProformaAuditPresenter
 
         if (in_array($key, ['status', 'previous_status'], true)) {
             $translationKey = 'proformas.status.'.$value;
+            $label = __($translationKey);
+
+            return $label === $translationKey ? (string) $value : $label;
+        }
+
+        if ($key === 'delivery_preference') {
+            $translationKey = 'proformas.delivery.preferences.'.$value;
             $label = __($translationKey);
 
             return $label === $translationKey ? (string) $value : $label;

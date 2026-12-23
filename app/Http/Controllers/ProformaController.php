@@ -9,7 +9,9 @@ use App\Http\Responses\ApiResponse;
 use App\Models\ActivityLog;
 use App\Models\Customer;
 use App\Models\Proforma;
+use App\Models\ProformaNotification;
 use App\Services\AuditLogger;
+use App\Services\ProformaNotificationService;
 use App\Support\Fa;
 use App\Support\ProformaAuditPresenter;
 use Illuminate\Database\Eloquent\Builder;
@@ -24,17 +26,18 @@ class ProformaController extends Controller
 {
     public function dashboard(): View
     {
-        $nowUtc = now('UTC');
-        $todayStartUtc = now()->startOfDay()->utc();
-        $todayEndUtc = now()->endOfDay()->utc();
+        $now = now('UTC');
+        $tehranNow = now('Asia/Tehran');
+        $todayStart = $tehranNow->copy()->startOfDay()->utc();
+        $todayEnd = $tehranNow->copy()->endOfDay()->utc();
         $hours = (int) config('proformas.price_valid_hours', 3);
         $open = [Proforma::STATUS_PENDING, Proforma::STATUS_IN_WAREHOUSE];
 
         $records = Proforma::query()
             ->whereIn('status', $open)
-            ->where(function (Builder $query) use ($nowUtc, $hours) {
-                $query->where('due_at', '<=', $nowUtc->copy()->addMinutes((int) config('proformas.due_soon_minutes', 60)))
-                    ->orWhere('registered_at', '<=', $nowUtc->copy()->subHours($hours));
+            ->where(function (Builder $query) use ($now, $hours) {
+                $query->where('due_at', '<=', $now->copy()->addMinutes((int) config('proformas.due_soon_minutes', 60)))
+                    ->orWhere('registered_at', '<=', $now->copy()->subHours($hours));
             })
             ->orderByRaw('CASE WHEN due_at IS NULL THEN 1 ELSE 0 END')
             ->orderBy('due_at')
@@ -43,10 +46,10 @@ class ProformaController extends Controller
 
         return view('proformas.dashboard', [
             'stats' => [
-                'due_today' => $this->openQuery()->whereBetween('due_at', [$todayStartUtc, $todayEndUtc])->count(),
-                'overdue' => $this->openQuery()->whereNotNull('due_at')->where('due_at', '<', $nowUtc)->count(),
+                'due_today' => $this->openQuery()->whereBetween('due_at', [$todayStart, $todayEnd])->count(),
+                'overdue' => $this->openQuery()->whereNotNull('due_at')->where('due_at', '<', $now)->count(),
                 'in_warehouse' => Proforma::query()->where('status', Proforma::STATUS_IN_WAREHOUSE)->count(),
-                'price_expired' => $this->priceExpiredQuery($nowUtc, $hours)->count(),
+                'price_expired' => $this->priceExpiredQuery($now, $hours)->count(),
             ],
             'proformas' => $records,
         ]);
@@ -61,7 +64,8 @@ class ProformaController extends Controller
             'from' => (string) $request->validated('from', ''),
             'to' => (string) $request->validated('to', ''),
         ];
-        $nowUtc = now('UTC');
+        $now = now('UTC');
+        $tehranNow = now('Asia/Tehran');
         $hours = (int) config('proformas.price_valid_hours', 3);
 
         $query = Proforma::query()
@@ -83,10 +87,13 @@ class ProformaController extends Controller
 
         match ($filters['urgency']) {
             'overdue' => $query->whereIn('status', [Proforma::STATUS_PENDING, Proforma::STATUS_IN_WAREHOUSE])
-                ->whereNotNull('due_at')->where('due_at', '<', $nowUtc),
+                ->whereNotNull('due_at')->where('due_at', '<', $now),
             'today' => $query->whereIn('status', [Proforma::STATUS_PENDING, Proforma::STATUS_IN_WAREHOUSE])
-                ->whereBetween('due_at', [now()->startOfDay()->utc(), now()->endOfDay()->utc()]),
-            'price_expired' => $this->applyPriceExpired($query, $nowUtc, $hours),
+                ->whereBetween('due_at', [
+                    $tehranNow->copy()->startOfDay()->utc(),
+                    $tehranNow->copy()->endOfDay()->utc(),
+                ]),
+            'price_expired' => $this->applyPriceExpired($query, $now, $hours),
             default => null,
         };
 
@@ -127,9 +134,14 @@ class ProformaController extends Controller
         ]);
     }
 
-    public function modal(Proforma $proforma, ProformaAuditPresenter $auditPresenter): JsonResponse
-    {
+    public function modal(
+        Proforma $proforma,
+        ProformaAuditPresenter $auditPresenter,
+    ): JsonResponse {
         $proforma->load(['customer', 'creator:id,name', 'updater:id,name']);
+        $registeredNotification = $proforma->notifications()
+            ->where('type', 'proforma_registered')
+            ->first();
         $timeline = ActivityLog::query()->with('user:id,name')
             ->where('subject_type', 'proforma')->where('subject_id', $proforma->id)
             ->orderByDesc('created_at')->orderByDesc('id')->limit(20)->get();
@@ -139,6 +151,7 @@ class ProformaController extends Controller
             'number' => $proforma->number,
             'html' => view('proformas.partials.modal-detail', [
                 'proforma' => $proforma,
+                'registeredNotification' => $registeredNotification,
                 'timeline' => $timeline,
                 'auditChanges' => $timeline->mapWithKeys(fn (ActivityLog $event) => [
                     $event->id => $auditPresenter->changes($event->before_value, $event->after_value),
@@ -146,6 +159,23 @@ class ProformaController extends Controller
                 'auditPresenter' => $auditPresenter,
             ])->render(),
         ]);
+    }
+
+    public function retryRegisteredSms(
+        Proforma $proforma,
+        ProformaNotificationService $notifications,
+    ): JsonResponse {
+        $notification = $proforma->notifications()
+            ->where('type', 'proforma_registered')
+            ->first();
+
+        if (! $notification instanceof ProformaNotification
+            || $notification->status !== ProformaNotification::STATUS_FAILED
+            || ! $notifications->requestFailedRetry($notification->id)) {
+            return ApiResponse::fail('ارسال مجدد فقط برای پیامک ناموفق مجاز است.', 409);
+        }
+
+        return ApiResponse::ok(['id' => $proforma->id], 'درخواست ارسال مجدد در صف قرار گرفت.');
     }
 
     public function legacyShow(Proforma $proforma): RedirectResponse
@@ -325,15 +355,15 @@ class ProformaController extends Controller
         return Proforma::query()->whereIn('status', [Proforma::STATUS_PENDING, Proforma::STATUS_IN_WAREHOUSE]);
     }
 
-    private function priceExpiredQuery(Carbon $nowUtc, int $hours): Builder
+    private function priceExpiredQuery(Carbon $now, int $hours): Builder
     {
-        return $this->openQuery()->where('registered_at', '<=', $nowUtc->copy()->subHours($hours));
+        return $this->openQuery()->where('registered_at', '<=', $now->copy()->subHours($hours));
     }
 
-    private function applyPriceExpired(Builder $query, Carbon $nowUtc, int $hours): Builder
+    private function applyPriceExpired(Builder $query, Carbon $now, int $hours): Builder
     {
         return $query->whereIn('status', [Proforma::STATUS_PENDING, Proforma::STATUS_IN_WAREHOUSE])
-            ->where('registered_at', '<=', $nowUtc->copy()->subHours($hours));
+            ->where('registered_at', '<=', $now->copy()->subHours($hours));
     }
 
     private function dateBoundary(string $date, bool $end = false): Carbon

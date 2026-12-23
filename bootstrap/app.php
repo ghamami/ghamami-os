@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\AuthenticateSekanApi;
 use App\Http\Middleware\EnsureCustomRoleIsActive;
 use App\Http\Middleware\EnsurePermission;
 use App\Http\Middleware\EnsureRole;
@@ -12,6 +13,7 @@ use Illuminate\Http\Request;
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
         web: __DIR__.'/../routes/web.php',
+        api: __DIR__.'/../routes/api.php',
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
     )
@@ -21,6 +23,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'active' => EnsureUserIsActive::class,
             'permission' => EnsurePermission::class,
             'custom-role-active' => EnsureCustomRoleIsActive::class,
+            'sekan.api' => AuthenticateSekanApi::class,
         ]);
 
         // همه‌ی مسیرهای /agent/*، /admin/* و /dashboard (غیر از لاگین) در صورت قطع نشست JSON برمی‌گردانند

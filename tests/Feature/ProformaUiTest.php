@@ -5,6 +5,8 @@ namespace Tests\Feature;
 use App\Models\ActivityLog;
 use App\Models\CustomRole;
 use App\Models\Proforma;
+use App\Models\ProformaDeliveryToken;
+use App\Models\ProformaNotification;
 use App\Models\User;
 use App\Support\MenuCatalog;
 use App\Support\Navigation;
@@ -42,6 +44,7 @@ class ProformaUiTest extends TestCase
         $this->actingAs($viewer)->postJson(route('proformas.sent', $proforma))->assertForbidden();
         $this->actingAs($viewer)->postJson(route('proformas.cancel', $proforma), ['reason' => 'test'])->assertForbidden();
         $this->actingAs($viewer)->postJson(route('proformas.revert', $proforma))->assertForbidden();
+        $this->actingAs($viewer)->postJson(route('proformas.sms.registered.retry', $proforma))->assertForbidden();
     }
 
     public function test_operator_can_use_permissions_without_role_middleware_and_admin_can_revert(): void
@@ -447,6 +450,139 @@ class ProformaUiTest extends TestCase
         $this->getJson(route('proformas.edit', ['proforma' => $proforma, 'modal' => 1]))
             ->assertOk()->assertJsonPath('data.html', fn ($html) => str_contains($html, 'MODAL-LINK'));
         $this->getJson(route('proformas.modal', $proforma))->assertOk()->assertJsonPath('data.number', 'MODAL-LINK');
+    }
+
+    public function test_delivery_preference_and_address_are_visible_in_list_and_proforma_detail_surfaces(): void
+    {
+        $viewer = $this->operator(['proformas.view']);
+        $proforma = $this->makeProforma([
+            'number' => 'DELIVERY-UI',
+            'delivery_preference' => 'shipping',
+            'delivery_preference_at' => now(),
+            'delivery_address' => 'تهران، خیابان نمونه، پلاک ۱۰',
+        ]);
+
+        $this->actingAs($viewer)->get(route('proformas.index'))
+            ->assertOk()
+            ->assertDontSee('وضعیت تحویل')
+            ->assertDontSee('overflow-x-auto')
+            ->assertDontSee('ارسال سفارش');
+
+        $modalHtml = $this->getJson(route('proformas.modal', $proforma))
+            ->assertOk()
+            ->json('data.html');
+        $this->assertStringContainsString('ارسال سفارش', $modalHtml);
+        $this->assertStringContainsString('نشانی تحویل', $modalHtml);
+        $this->assertStringContainsString('تهران، خیابان نمونه، پلاک ۱۰', $modalHtml);
+        $this->assertStringContainsString('زمان انتخاب نوع تحویل', $modalHtml);
+
+        $detailHtml = view('proformas.show', [
+            'proforma' => $proforma,
+            'timeline' => collect(),
+            'auditChanges' => collect(),
+            'auditPresenter' => app(\App\Support\ProformaAuditPresenter::class),
+        ])->render();
+        $this->assertStringContainsString('ارسال سفارش', $detailHtml);
+        $this->assertStringContainsString('تهران، خیابان نمونه، پلاک ۱۰', $detailHtml);
+    }
+
+    public function test_delivery_link_is_never_rendered_in_the_modal(): void
+    {
+        config(['proformas.public_base_url' => 'http://127.0.0.1:8000']);
+        $operator = $this->operator(['proformas.view', 'proformas.manual']);
+        $proforma = $this->makeProforma(['number' => 'DELIVERY-LINK']);
+
+        $modal = $this->actingAs($operator)->getJson(route('proformas.modal', $proforma))
+            ->assertOk()
+            ->json('data.html');
+        $url = app(\App\Services\ProformaDeliveryTokenService::class)->urlForActive($proforma);
+
+        $this->assertNotNull($url);
+        $this->assertStringNotContainsString(basename($url), $modal);
+        $this->assertStringNotContainsString('کپی لینک', $modal);
+        $this->assertStringNotContainsString('بازکردن صفحهٔ مشتری', $modal);
+        $this->assertStringNotContainsString('deliveryLink', $modal);
+        $this->assertDatabaseCount('proforma_delivery_tokens', 1);
+        $token = basename($url);
+        $this->assertDatabaseHas('proforma_delivery_tokens', [
+            'proforma_id' => $proforma->id,
+            'token_hash' => hash('sha256', $token),
+            'revoked_at' => null,
+        ]);
+    }
+
+    public function test_unrecoverable_active_delivery_token_is_preserved_without_replacement(): void
+    {
+        $operator = $this->operator(['proformas.view', 'proformas.manual']);
+        $sequence = ++self::$numberSequence;
+        $proforma = Proforma::withoutEvents(fn () => Proforma::create([
+            'fiscal_year' => 1405,
+            'number' => 'DELIVERY-LINK-EXISTING-'.$sequence,
+            'source' => Proforma::SOURCE_MANUAL,
+            'registered_at' => now(),
+        ]));
+        $token = ProformaDeliveryToken::query()->create([
+            'proforma_id' => $proforma->id,
+            'token_hash' => hash('sha256', str_repeat('a', 64)),
+            'expires_at' => now()->addDay(),
+        ]);
+
+        $result = app(\App\Services\ProformaDeliveryTokenService::class)->ensureIssued($proforma);
+        $this->assertNull($result);
+
+        $modal = $this->actingAs($operator)->getJson(route('proformas.modal', $proforma))
+            ->assertOk()
+            ->json('data.html');
+        $this->assertStringNotContainsString(str_repeat('a', 64), $modal);
+        $this->assertStringNotContainsString('deliveryLink', $modal);
+
+        $this->assertSame(1, ProformaDeliveryToken::query()->count());
+        $this->assertNull($token->fresh()->revoked_at);
+    }
+
+    public function test_modal_shows_sms_state_and_retry_only_for_failed_notifications(): void
+    {
+        $operator = $this->operator(['proformas.view', 'proformas.manual']);
+        $proforma = $this->makeProforma(['number' => 'SMS-STATUS-UI']);
+        $notification = $proforma->notifications()->where('type', 'proforma_registered')->firstOrFail();
+
+        $notSentHtml = $this->actingAs($operator)->getJson(route('proformas.modal', $proforma))
+            ->assertOk()
+            ->json('data.html');
+        $this->assertStringContainsString('ارسال نشده', $notSentHtml);
+        $this->assertStringNotContainsString('ارسال مجدد پیامک', $notSentHtml);
+
+        $notification->forceFill([
+            'status' => ProformaNotification::STATUS_FAILED,
+            'error_code' => 'provider_error',
+            'error' => 'ارسال الگوی پیامک ناموفق بود (کد 2).',
+            'sent_at' => null,
+        ])->save();
+
+        $failedHtml = $this->actingAs($operator)->getJson(route('proformas.modal', $proforma))
+            ->assertOk()
+            ->json('data.html');
+        $this->assertStringContainsString('ارسال ناموفق', $failedHtml);
+        $this->assertStringContainsString('ارسال مجدد پیامک', $failedHtml);
+        $this->assertStringContainsString('کد 2', $failedHtml);
+
+        \Illuminate\Support\Facades\Queue::fake();
+        $this->postJson(route('proformas.sms.registered.retry', $proforma))->assertOk();
+        \Illuminate\Support\Facades\Queue::assertPushed(\App\Jobs\SendProformaNotificationJob::class, 1);
+
+        $notification->forceFill([
+            'status' => ProformaNotification::STATUS_SENT,
+            'sent_at' => now(),
+        ])->save();
+        $sentHtml = $this->getJson(route('proformas.modal', $proforma))
+            ->assertOk()
+            ->json('data.html');
+        $this->assertStringContainsString('ارسال موفق', $sentHtml);
+        $this->assertStringContainsString('زمان ارسال:', $sentHtml);
+        $this->assertStringNotContainsString('ارسال مجدد پیامک', $sentHtml);
+
+        $this->postJson(route('proformas.sms.registered.retry', $proforma))
+            ->assertStatus(409);
     }
 
     public function test_activity_groups_tehran_days_and_loads_more_with_a_cursor(): void

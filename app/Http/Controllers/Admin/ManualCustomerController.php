@@ -11,6 +11,7 @@ use App\Models\Customer;
 use App\Models\Status;
 use App\Services\PhoneNormalizer;
 use App\Support\Fa;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 
@@ -25,33 +26,45 @@ class ManualCustomerController extends Controller
         $phone = $request->normalizedPhone();
         $agentId = isset($data['agent_id']) ? (int) $data['agent_id'] : null;
 
-        $customer = DB::transaction(function () use ($data, $phone, $agentId, $request) {
-            $now = now();
+        try {
+            $customer = DB::transaction(function () use ($data, $phone, $agentId, $request) {
+                $now = now();
 
-            $customer = Customer::create([
-                'first_name' => $data['first_name'] ?? null,
-                'last_name' => $data['last_name'] ?? null,
-                'phone' => $phone,
-                'accounting_ref' => $data['accounting_ref'] ?? null,
-                'grade_id' => isset($data['grade_id']) ? (int) $data['grade_id'] : null,
-                'source' => Customer::SOURCE_MANUAL,
-                'status_id' => Status::defaultId(),
-                'assigned_to' => $agentId,
-                'claimed_at' => $agentId ? $now : null,
-            ]);
-
-            if ($agentId !== null) {
-                ActivityLog::create([
-                    'user_id' => $request->user()->id,
-                    'customer_id' => $customer->id,
-                    'action' => 'assigned',
-                    'old_value' => null,
-                    'new_value' => (string) $agentId,
+                $customer = Customer::create([
+                    'first_name' => $data['first_name'] ?? null,
+                    'last_name' => $data['last_name'] ?? null,
+                    'phone' => $phone,
+                    'accounting_ref' => $data['accounting_ref'] ?? null,
+                    'grade_id' => isset($data['grade_id']) ? (int) $data['grade_id'] : null,
+                    'source' => Customer::SOURCE_MANUAL,
+                    'status_id' => Status::defaultId(),
+                    'assigned_to' => $agentId,
+                    'claimed_at' => $agentId ? $now : null,
                 ]);
+
+                if ($agentId !== null) {
+                    ActivityLog::create([
+                        'user_id' => $request->user()->id,
+                        'customer_id' => $customer->id,
+                        'action' => 'assigned',
+                        'old_value' => null,
+                        'new_value' => (string) $agentId,
+                    ]);
+                }
+
+                return $customer;
+            });
+        } catch (UniqueConstraintViolationException $exception) {
+            if (! Customer::query()->where('phone', $phone)->exists()) {
+                throw $exception;
             }
 
-            return $customer;
-        });
+            $message = __('crm.manual.errors.exists', ['name' => '']);
+
+            return ApiResponse::fail($message, 422, [
+                'errors' => ['phone' => [$message]],
+            ]);
+        }
 
         return ApiResponse::ok([
             'customer' => [
@@ -157,8 +170,8 @@ class ManualCustomerController extends Controller
                 $now = now();
                 $insertedPhones = [];
 
-                foreach (array_chunk($toInsert, 500) as $chunk) {
-                    $rows = array_map(fn (array $e) => [
+                foreach ($toInsert as $e) {
+                    $row = [
                         'first_name' => $e['first_name'],
                         'last_name' => $e['last_name'],
                         'phone' => $e['phone'],
@@ -169,10 +182,12 @@ class ManualCustomerController extends Controller
                         'claimed_at' => $agentId ? $now : null,
                         'created_at' => $now,
                         'updated_at' => $now,
-                    ], $chunk);
+                    ];
 
-                    $created += Customer::query()->insertOrIgnore($rows);
-                    foreach ($chunk as $e) {
+                    $inserted = Customer::query()->insertOrIgnore([$row]);
+                    $created += $inserted;
+
+                    if ($inserted === 1) {
                         $insertedPhones[] = $e['phone'];
                     }
                 }
@@ -229,7 +244,9 @@ class ManualCustomerController extends Controller
     private function parseLine(string $line): array
     {
         $direct = PhoneNormalizer::normalize($line);
-        if ($direct !== null) {
+        $phoneOnlyInput = preg_match('/^[\\s()+\\-.\\d]+$/u', Fa::toEnglish($line)) === 1;
+
+        if ($phoneOnlyInput && $direct !== null) {
             return [['phone' => $direct, 'first_name' => null, 'last_name' => null, 'raw' => $line]];
         }
 
@@ -275,7 +292,7 @@ class ManualCustomerController extends Controller
             $phone = PhoneNormalizer::normalize($m[0]);
             if ($phone !== null) {
                 $rest = trim(preg_replace('/(?:\+98|0098|0)?[\s\-]?9\d{2}[\s\-]?\d{3}[\s\-]?\d{4}/', '', $en, 1) ?? '');
-                $rest = trim($rest, " \t\n\r\0\x0B-:–—|،,;");
+                $rest = preg_replace('/^[\\s\\-:–—|،,;]+|[\\s\\-:–—|،,;]+$/u', '', $rest) ?? '';
                 [$first, $last] = $this->splitNameParts($rest === '' ? [] : [$rest]);
 
                 return [['phone' => $phone, 'first_name' => $first, 'last_name' => $last, 'raw' => $line]];

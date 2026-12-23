@@ -8,6 +8,7 @@
         'note' => $proforma->note ?? '',
         'urls' => [
             'schedule' => route('proformas.schedule', $proforma),
+            'smsRetry' => route('proformas.sms.registered.retry', $proforma),
             'warehouse' => route('proformas.warehouse', $proforma),
             'sent' => route('proformas.sent', $proforma),
             'cancel' => route('proformas.cancel', $proforma),
@@ -33,6 +34,13 @@
     <div class="grid gap-3 sm:grid-cols-2">
         <div class="rounded-xl bg-gray-50 p-3 text-sm"><span class="text-gray-500">{{ __('proformas.columns.registered_at') }}:</span> {{ jdatetime($proforma->registered_at) }}</div>
         <div class="rounded-xl bg-gray-50 p-3 text-sm"><span class="text-gray-500">{{ __('proformas.columns.due_at') }}:</span> {{ $proforma->due_at ? jdatetime($proforma->due_at) : __('proformas.details.no_due') }}</div>
+        <div class="rounded-xl bg-gray-50 p-3 text-sm"><span class="text-gray-500">{{ __('proformas.delivery.preference') }}:</span> {{ __('proformas.delivery.preferences.'.$proforma->delivery_preference) }}</div>
+        @if ($proforma->delivery_preference_at)
+            <div class="rounded-xl bg-gray-50 p-3 text-sm"><span class="text-gray-500">{{ __('proformas.delivery.selected_at') }}:</span> {{ jdatetime($proforma->delivery_preference_at) }}</div>
+        @endif
+        @if ($proforma->delivery_preference === 'shipping' && $proforma->delivery_address)
+            <div class="rounded-xl bg-indigo-50/60 p-3 text-sm sm:col-span-2"><span class="font-medium text-indigo-700">{{ __('proformas.delivery.address') }}:</span><p class="mt-1 whitespace-pre-wrap break-words">{{ $proforma->delivery_address }}</p></div>
+        @endif
         @if ($proforma->note)
             <div class="rounded-xl bg-indigo-50/60 p-3 text-sm sm:col-span-2"><span class="font-medium text-indigo-700">{{ __('proformas.fields.note') }}:</span><p class="mt-1 whitespace-pre-wrap break-words">{{ $proforma->note }}</p></div>
         @endif
@@ -40,6 +48,39 @@
             <div class="rounded-xl bg-red-50 p-3 text-sm sm:col-span-2"><span class="font-medium text-red-700">{{ __('proformas.details.cancel_reason') }}:</span><p class="mt-1 whitespace-pre-wrap">{{ $proforma->cancellation_reason }}</p></div>
         @endif
     </div>
+
+    @php
+        $registeredSmsStatus = $registeredNotification?->status;
+    @endphp
+    <section class="space-y-2 rounded-xl border border-gray-100 bg-gray-50/70 p-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="font-semibold text-gray-800">وضعیت پیامک ثبت پیش‌فاکتور</h3>
+            @if ($registeredSmsStatus === \App\Models\ProformaNotification::STATUS_SENT)
+                <x-badge color="green">ارسال موفق</x-badge>
+            @elseif ($registeredSmsStatus === \App\Models\ProformaNotification::STATUS_FAILED)
+                <x-badge color="red">ارسال ناموفق</x-badge>
+            @elseif ($registeredSmsStatus === \App\Models\ProformaNotification::STATUS_UNCERTAIN)
+                <x-badge color="amber">وضعیت ارسال نامشخص</x-badge>
+            @elseif ($registeredSmsStatus === \App\Models\ProformaNotification::STATUS_PENDING)
+                <x-badge color="gray">در صف ارسال</x-badge>
+            @elseif ($registeredSmsStatus === \App\Models\ProformaNotification::STATUS_SENDING)
+                <x-badge color="amber">در حال ارسال</x-badge>
+            @else
+                <x-badge color="gray">ارسال نشده</x-badge>
+            @endif
+        </div>
+        @if ($registeredNotification?->sent_at)
+            <p class="text-sm text-gray-600">زمان ارسال: {{ jdatetime($registeredNotification->sent_at) }}</p>
+        @endif
+        @if ($registeredSmsStatus === \App\Models\ProformaNotification::STATUS_FAILED && $registeredNotification?->error)
+            <p class="text-sm text-red-700">{{ $registeredNotification->error }}</p>
+        @endif
+        @if ($registeredSmsStatus === \App\Models\ProformaNotification::STATUS_FAILED && auth()->user()->hasPermission('proformas.manual'))
+            <x-button type="button" variant="danger" x-on:click="retryRegisteredSms()" loading="saving">
+                ارسال مجدد پیامک
+            </x-button>
+        @endif
+        </section>
 
     @if (auth()->user()->hasPermission('proformas.schedule'))
         <form class="grid gap-3 rounded-xl border border-gray-100 p-4 sm:grid-cols-2" x-on:submit.prevent="saveSchedule()">

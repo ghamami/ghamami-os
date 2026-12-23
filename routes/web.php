@@ -35,6 +35,8 @@ use App\Http\Controllers\ProformaActivityController;
 use App\Http\Controllers\PublicProformaDeliveryController;
 use Illuminate\Support\Facades\Route;
 
+Route::view('/', 'landing')->name('landing');
+
 Route::middleware('guest')->group(function () {
     Route::get('/login', [LoginController::class, 'create'])->name('login');
     Route::post('/login', [LoginController::class, 'store'])
@@ -50,7 +52,7 @@ Route::middleware('throttle:20,1')->prefix('c')->name('public.proforma-delivery.
 Route::middleware(['auth', 'active', 'custom-role-active'])->group(function () {
 
     Route::post('/logout', [LoginController::class, 'destroy'])->name('logout');
-    Route::redirect('/', '/dashboard');
+
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
 
     // ── پیش‌فاکتور و ارسال (بدون محدودیت role؛ کنترل دسترسی فقط با permission) ──
@@ -67,6 +69,7 @@ Route::middleware(['auth', 'active', 'custom-role-active'])->group(function () {
             Route::get('/create', [ProformaController::class, 'create'])->name('create');
             Route::get('/customers/search', [ProformaController::class, 'searchCustomers'])->name('customers.search');
             Route::post('/', [ProformaController::class, 'store'])->name('store');
+            Route::post('/{proforma}/sms/registered/retry', [ProformaController::class, 'retryRegisteredSms'])->whereNumber('proforma')->name('sms.registered.retry');
             Route::get('/{proforma}/edit', [ProformaController::class, 'edit'])->whereNumber('proforma')->name('edit');
             Route::patch('/{proforma}', [ProformaController::class, 'update'])->whereNumber('proforma')->name('update');
         });

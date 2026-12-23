@@ -6,41 +6,51 @@
 /storage/*.key
 /storage/pail
 /vendor
-.env
-.env.backup
-.env.production
-.phpactor.json
-.phpunit.result.cache
-Homestead.json
-Homestead.yaml
-npm-debug.log
-yarn-error.log
-/auth.json
-/.fleet
-/.idea
-/.nova
-/.vscode
-/.zed
 
-# Database and backup protection
-/database/*.sqlite*
+# Environment and secrets
+.env
+.env.*
+!.env.example
+/auth.json
+
+# Database backups and local databases
+/database/*.sqlite
+/database/*.sqlite-*
 /database/*.db
 *.sql
 *.sql.gz
 *.bak
+/backups/
 
-# Laravel logs and runtime files
+# Laravel runtime files
 /storage/logs/*.log
 /storage/framework/cache/**
 /storage/framework/sessions/**
 /storage/framework/testing/**
 /storage/framework/views/**
+/storage/app/private/**
 
-# Local project archives
-pigir-app.zip
+# Generated archives and reports
 /public/build.zip
+/playwright-report/
+/test-results/
+/.phpunit.result.cache
 
-# Temporary files
-*.tmp
+# IDE and operating system
+/.fleet
+/.idea
+/.nova
+/.vscode
+/.zed
 .DS_Store
 Thumbs.db
+.phpactor.json
+Homestead.json
+Homestead.yaml
+npm-debug.log
+yarn-error.log
+
+# Local test backups and generated project archive
+/tests/Feature/*.bak_*
+/tests/Feature/*.bom-backup
+/pigir-app.zip

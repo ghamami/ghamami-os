@@ -14,6 +14,10 @@ class ExampleTest extends TestCase
     {
         $response = $this->get('/');
 
-        $response->assertStatus(200);
+        $response->assertOk();
+        $response->assertSee('مدیریت هوشمند مشتریان');
+        $response->assertSee('ورود کارکنان');
+        $response->assertSee('ورود مدیر');
+        $response->assertSee('trustseal.enamad.ir');
     }
 }

@@ -163,6 +163,10 @@ class PoolClaimTest extends TestCase
         $customer = Customer::factory()->create();
 
         $this->claim([$customer->id], User::factory()->admin()->create())->assertForbidden();
+
+        auth()->logout();
+        $this->app['auth']->forgetGuards();
+
         $this->postJson(route('agent.pool.claim'), ['ids' => [$customer->id]])->assertUnauthorized();
 
         $this->assertNull($customer->fresh()->assigned_to);

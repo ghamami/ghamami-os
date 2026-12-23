@@ -41,6 +41,7 @@ return [
             'crm' => 'سی‌آرام',
             'import' => 'ایمپورت',
             'manual' => 'دستی',
+            'sekan' => 'سکان',
         ],
         'unnamed' => 'بدون نام',
         'unassigned_label' => 'بدون کارشناس',

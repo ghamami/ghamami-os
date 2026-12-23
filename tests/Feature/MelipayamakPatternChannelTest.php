@@ -2,12 +2,12 @@
 
 namespace Tests\Feature;
 
+use App\Jobs\SendProformaNotificationJob;
 use App\Models\MessageTemplate;
 use App\Models\Proforma;
 use App\Models\ProformaNotification;
-use App\Jobs\SendProformaNotificationJob;
-use App\Services\ProformaNotificationService;
 use App\Services\Messaging\MelipayamakSmsChannel;
+use App\Services\ProformaNotificationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
@@ -20,16 +20,19 @@ class MelipayamakPatternChannelTest extends TestCase
 {
     use RefreshDatabase;
 
-    private string $fixtureKey;
+    private string $fixtureUsername = 'pattern-test-user';
+
+    private string $fixturePassword = 'pattern-test-password';
 
     protected function setUp(): void
     {
         parent::setUp();
 
-        $this->fixtureKey = str_repeat('K', 24);
         config([
-            'messaging.sms.pattern_url' => 'https://pattern.test/api/send/shared',
-            'messaging.sms.pattern_key' => $this->fixtureKey,
+            'messaging.sms.pattern_url' => 'https://rest.payamak-panel.com/api/SendSMS/BaseServiceNumber',
+            'messaging.sms.username' => $this->fixtureUsername,
+            'messaging.sms.password' => $this->fixturePassword,
+            'messaging.sms.pattern_body_ids.proforma_registered' => '621895',
             'messaging.sms.timeout' => 20,
             'proformas.sms_enabled' => false,
             'proformas.sms_test_mode' => true,
@@ -37,43 +40,131 @@ class MelipayamakPatternChannelTest extends TestCase
         ]);
     }
 
-    public function test_pattern_success_posts_json_and_returns_positive_rec_id_with_masked_log(): void
+    public function test_pattern_success_posts_documented_form_fields_and_parses_status(): void
     {
-        Http::fake(['*' => Http::response(['recId' => 987654, 'status' => 'success'])]);
+        Http::fake(['*' => Http::response([
+            'Value' => '654321',
+            'RetStatus' => 1,
+            'StrRetStatus' => 'Ok',
+        ])]);
         Log::spy();
 
         $result = app(MelipayamakSmsChannel::class)
-            ->sendPattern('09121234567', 'body-123', ['987', 'https://shop.test/c/abc']);
+            ->sendPattern('09121234567', 'sample-body', ['987']);
 
         $this->assertTrue($result->ok);
-        $this->assertSame('987654', $result->ref);
+        $this->assertSame('654321', $result->ref);
         Http::assertSent(function (Request $request) {
             return $request->method() === 'POST'
-                && $request->url() === 'https://pattern.test/api/send/shared/'.$this->fixtureKey
-                && $request->hasHeader('Content-Type', 'application/json')
+                && $request->url() === 'https://rest.payamak-panel.com/api/SendSMS/BaseServiceNumber'
+                && $request->hasHeader('Content-Type', 'application/x-www-form-urlencoded')
                 && $request->data() === [
-                    'bodyId' => 'body-123',
+                    'username' => $this->fixtureUsername,
+                    'password' => $this->fixturePassword,
+                    'text' => '987',
                     'to' => '09121234567',
-                    'args' => ['987', 'https://shop.test/c/abc'],
+                    'bodyId' => 'sample-body',
                 ];
         });
         Log::shouldHaveReceived('info')->once()->withArgs(function (string $message, array $context) {
             return $message === 'Melipayamak pattern SMS request'
-                && $context['api_key'] !== $this->fixtureKey
-                && ! str_contains(json_encode($context), $this->fixtureKey);
+                && ! str_contains(json_encode($context), $this->fixtureUsername)
+                && ! str_contains(json_encode($context), $this->fixturePassword);
         });
+    }
+
+    public function test_blank_pattern_url_uses_documented_default_endpoint(): void
+    {
+        config(['messaging.sms.pattern_url' => " \t "]);
+        Http::fake(['*' => Http::response([
+            'Value' => '987654',
+            'RetStatus' => 1,
+            'StrRetStatus' => 'Ok',
+        ])]);
+
+        $result = app(MelipayamakSmsChannel::class)
+            ->sendPattern('09121234567', 'sample-body', ['987']);
+
+        $this->assertTrue($result->ok);
+        Http::assertSent(fn (Request $request) => $request->url()
+            === 'https://rest.payamak-panel.com/api/SendSMS/BaseServiceNumber');
     }
 
     public function test_provider_status_is_returned_as_definitive_error_without_retry(): void
     {
-        Http::fake(['*' => Http::response(['recId' => 0, 'status' => 'invalid body'])]);
+        Http::fake(['*' => Http::response([
+            'Value' => '10',
+            'RetStatus' => 0,
+            'StrRetStatus' => 'Sensitive provider response text',
+        ])]);
 
         $result = app(MelipayamakSmsChannel::class)->sendPattern('09121234567', 'body-1', []);
 
         $this->assertFalse($result->ok);
         $this->assertFalse($result->uncertain);
         $this->assertFalse($result->retryable);
-        $this->assertStringContainsString('invalid body', $result->message);
+        $this->assertStringContainsString('لینک', $result->message);
+        $this->assertStringNotContainsString('Sensitive provider response text', $result->message);
+    }
+
+    public function test_sensitive_provider_status_is_not_exposed_and_unknown_code_is_preserved(): void
+    {
+        Http::fake(['*' => Http::response([
+            'Value' => '11',
+            'RetStatus' => 0,
+            'StrRetStatus' => 'Sensitive provider response with test values',
+        ])]);
+
+        $result = app(MelipayamakSmsChannel::class)
+            ->sendPattern('09121234567', 'body-1', ['PRIVATE-SMS-VARIABLE']);
+
+        $this->assertFalse($result->ok);
+        $this->assertStringContainsString('کد 11', $result->message);
+        $this->assertStringNotContainsString('Sensitive provider response', $result->message);
+        $this->assertStringNotContainsString($this->fixtureUsername, $result->message);
+        $this->assertStringNotContainsString($this->fixturePassword, $result->message);
+        $this->assertStringNotContainsString('09121234567', $result->message);
+        $this->assertStringNotContainsString('PRIVATE-SMS-VARIABLE', $result->message);
+    }
+
+    public function test_pattern_rejects_link_values_without_making_a_request(): void
+    {
+        Http::fake();
+
+        $result = app(MelipayamakSmsChannel::class)
+            ->sendPattern('09121234567', 'sample-body', ['https://shop.test/c/test']);
+
+        $this->assertFalse($result->ok);
+        $this->assertStringContainsString('لینک', $result->message);
+        Http::assertNothingSent();
+    }
+
+    public function test_pattern_rejects_values_that_would_add_extra_variables(): void
+    {
+        Http::fake();
+
+        $result = app(MelipayamakSmsChannel::class)
+            ->sendPattern('09121234567', 'sample-body', ['PF-123;unexpected']);
+
+        $this->assertFalse($result->ok);
+        $this->assertStringContainsString('جداکننده', $result->message);
+        Http::assertNothingSent();
+    }
+
+    public function test_multiple_non_link_variables_are_joined_in_order(): void
+    {
+        Http::fake(['*' => Http::response([
+            'Value' => '987654',
+            'RetStatus' => '1',
+            'StrRetStatus' => 'Ok',
+        ])]);
+
+        $result = app(MelipayamakSmsChannel::class)
+            ->sendPattern('09121234567', 'warehouse-body', ['PF-123', 'تحویل به انبار']);
+
+        $this->assertTrue($result->ok);
+        Http::assertSent(fn (Request $request) => $request->data()['text'] === 'PF-123;تحویل به انبار'
+            && $request->data()['bodyId'] === 'warehouse-body');
     }
 
     public function test_timeout_and_ambiguous_response_are_uncertain_and_never_retryable(): void
@@ -90,7 +181,7 @@ class MelipayamakPatternChannelTest extends TestCase
         $this->assertFalse($ambiguous->retryable);
     }
 
-    public function test_proforma_notification_uses_template_argument_order_and_saves_rec_id(): void
+    public function test_registered_proforma_uses_approved_pattern_with_number_token_and_path_prefix(): void
     {
         $proforma = Proforma::query()->create([
             'fiscal_year' => 1405,
@@ -102,7 +193,7 @@ class MelipayamakPatternChannelTest extends TestCase
         $notification->forceFill(['status' => ProformaNotification::STATUS_PENDING])->save();
         $template = MessageTemplate::query()->where('purpose', 'proforma_registered')->firstOrFail();
         $template->forceFill([
-            'provider_pattern_id' => 'body-xyz',
+            'provider_pattern_id' => 'stale-db-body',
             'provider_pattern_args' => 'link,number',
         ])->save();
 
@@ -112,14 +203,18 @@ class MelipayamakPatternChannelTest extends TestCase
             'proformas.sms_test_numbers' => '09120000000',
             'proformas.public_base_url' => 'https://public.test',
         ]);
-        Http::fake(['*' => Http::response(['recId' => '7654321', 'status' => 'success'])]);
+        Http::fake(['*' => Http::response([
+            'Value' => '7654321',
+            'RetStatus' => 1,
+            'StrRetStatus' => 'Ok',
+        ])]);
 
         app(ProformaNotificationService::class)->send($notification->id);
+        $token = app(\App\Services\ProformaDeliveryTokenService::class)->tokenForActive($proforma);
 
-        Http::assertSent(fn (Request $request) => $request->data()['bodyId'] === 'body-xyz'
-            && $request->data()['args'][0] === 'https://public.test/c/'.basename($request->data()['args'][0])
-            && str_starts_with($request->data()['args'][0], 'https://public.test/c/')
-            && $request->data()['args'][1] === 'PATTERN-1');
+        Http::assertSent(fn (Request $request) => $request->data()['bodyId'] === '621895'
+            && $request->data()['text'] === 'PATTERN-1;'.$token.';c'
+            && ! str_contains($request->data()['text'], 'https://'));
         $this->assertSame(ProformaNotification::STATUS_SENT, $notification->fresh()->status);
         $this->assertSame('7654321', $notification->fresh()->provider_ref);
     }
@@ -154,24 +249,36 @@ class MelipayamakPatternChannelTest extends TestCase
     public function test_sms_test_command_requires_test_mode_and_allowlisted_number(): void
     {
         MessageTemplate::query()->where('purpose', 'proforma_registered')->firstOrFail()
-            ->forceFill(['provider_pattern_id' => 'body-cli', 'provider_pattern_args' => 'number'])
+            ->forceFill(['provider_pattern_id' => 'body-cli', 'provider_pattern_args' => 'link,number'])
             ->save();
+        $proforma = Proforma::query()->create([
+            'fiscal_year' => 1405,
+            'number' => 'PATTERN-CLI',
+            'source' => Proforma::SOURCE_MANUAL,
+        ]);
+        $token = app(\App\Services\ProformaDeliveryTokenService::class)->tokenForActive($proforma);
         config([
             'proformas.sms_test_mode' => true,
             'proformas.sms_test_numbers' => '09120000000',
         ]);
-        Http::fake(['*' => Http::response(['recId' => 13579, 'status' => 'success'])]);
+        Http::fake(['*' => Http::response([
+            'Value' => '13579',
+            'RetStatus' => 1,
+            'StrRetStatus' => 'Ok',
+        ])]);
 
-        $this->artisan('proformas:sms-test 09121111111 --purpose=proforma_registered')
+        $this->artisan('proformas:sms-test 09121111111 --purpose=proforma_registered --proforma='.$proforma->id)
             ->assertExitCode(1);
         Http::assertNothingSent();
 
-        $this->artisan('proformas:sms-test 09120000000 --purpose=proforma_registered')
+        $this->artisan('proformas:sms-test 09120000000 --purpose=proforma_registered --proforma='.$proforma->id)
             ->assertSuccessful();
         Http::assertSent(fn (Request $request) => $request->data() === [
-            'bodyId' => 'body-cli',
+            'username' => $this->fixtureUsername,
+            'password' => $this->fixturePassword,
+            'text' => 'PATTERN-CLI;'.$token.';c',
             'to' => '09120000000',
-            'args' => ['TEST-0001'],
+            'bodyId' => '621895',
         ]);
     }
 

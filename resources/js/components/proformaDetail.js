@@ -25,6 +25,10 @@ export default (config) => ({
         await this.send('post', url, {});
     },
 
+    async retryRegisteredSms() {
+        await this.send('post', config.urls.smsRetry, {});
+    },
+
     async send(method, url, payload) {
         if (this.saving) return;
         this.saving = true;

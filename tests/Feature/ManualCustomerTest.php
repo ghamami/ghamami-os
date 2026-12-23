@@ -107,6 +107,38 @@ class ManualCustomerTest extends TestCase
         $this->assertSame(4, ActivityLog::where('action', 'assigned')->count());
     }
 
+    public function test_bulk_manual_entry_accepts_formatted_phone_only(): void
+    {
+        $this->actingAs($this->admin)
+            ->postJson(route('admin.imports.manual.bulk'), [
+                'lines' => implode("\n", [
+                    '۰۹۱۲-۰۰۰-۱۱۱۱',
+                    '+989120002222',
+                ]),
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.created', 2)
+            ->assertJsonPath('data.invalid', 0);
+
+        $this->assertDatabaseHas('customers', ['phone' => '09120001111']);
+        $this->assertDatabaseHas('customers', ['phone' => '09120002222']);
+    }
+
+    public function test_bulk_manual_entry_preserves_name_when_line_contains_phone(): void
+    {
+        $this->actingAs($this->admin)
+            ->postJson(route('admin.imports.manual.bulk'), [
+                'lines' => 'علی احمدی 09120003333',
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.created', 1);
+
+        $customer = Customer::where('phone', '09120003333')->firstOrFail();
+
+        $this->assertSame('علی', $customer->first_name);
+        $this->assertSame('احمدی', $customer->last_name);
+    }
+
     public function test_agent_cannot_use_manual_import_endpoints(): void
     {
         $agent = User::factory()->agent()->create();

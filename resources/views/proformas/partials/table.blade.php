@@ -15,17 +15,17 @@
     ];
     $unit = config('proformas.display_unit', 'rial');
 @endphp
-<div class="overflow-x-auto">
-    <table class="min-w-full text-sm">
+<div class="w-full">
+    <table class="w-full table-fixed text-sm">
         <thead class="border-y border-gray-100 bg-gray-50/70 text-xs text-gray-500">
             <tr>
-                <th class="th">{{ __('proformas.columns.number') }}</th>
-                <th class="th">{{ __('proformas.columns.customer') }}</th>
-                <th class="th">{{ __('proformas.columns.status') }}</th>
-                <th class="th">{{ __('proformas.columns.registered_at') }}</th>
-                <th class="th">{{ __('proformas.columns.due_at') }}</th>
-                <th class="th">{{ __('proformas.columns.amount') }} ({{ $unit === 'toman' ? 'تومان' : 'ریال' }})</th>
-                <th class="th"></th>
+                <th class="th whitespace-normal">{{ __('proformas.columns.number') }}</th>
+                <th class="th whitespace-normal">{{ __('proformas.columns.customer') }}</th>
+                <th class="th whitespace-normal">{{ __('proformas.columns.status') }}</th>
+                <th class="th whitespace-normal">{{ __('proformas.columns.registered_at') }}</th>
+                <th class="th whitespace-normal">{{ __('proformas.columns.due_at') }}</th>
+                <th class="th whitespace-normal">{{ __('proformas.columns.amount') }} ({{ $unit === 'toman' ? 'تومان' : 'ریال' }})</th>
+                <th class="th whitespace-normal"></th>
             </tr>
         </thead>
         <tbody class="divide-y divide-gray-50">
@@ -41,34 +41,34 @@
                         : ($rowTones[$color] ?? $rowTones['slate']);
                 @endphp
                 <tr class="border-s-4 {{ $borderTones[$color] ?? $borderTones['slate'] }} {{ $rowTone }} transition">
-                    <td class="td font-mono font-semibold text-indigo-700" dir="ltr">
-                        <a href="{{ route('proformas.show', $proforma) }}" data-proforma-open="{{ $proforma->id }}" class="hover:underline">{{ $proforma->number }}</a>
+                    <td class="td whitespace-normal font-mono font-semibold text-indigo-700" dir="ltr">
+                        <a href="{{ route('proformas.show', $proforma) }}" data-proforma-open="{{ $proforma->id }}" class="break-all hover:underline">{{ $proforma->number }}</a>
                     </td>
-                    <td class="td">
+                    <td class="td whitespace-normal">
                         <div class="font-medium text-gray-800">{{ $proforma->customer_name ?: $proforma->customer?->full_name ?: '—' }}</div>
                         <div class="mt-1 flex flex-wrap items-center gap-2 text-xs text-gray-500">
-                            <span dir="ltr">{{ $proforma->customer_mobile ?: $proforma->customer?->phone ?: '—' }}</span>
+                            <span dir="ltr" class="break-all">{{ $proforma->customer_mobile ?: $proforma->customer?->phone ?: '—' }}</span>
                             <x-badge color="gray">{{ __('proformas.source.'.$proforma->source) }}</x-badge>
                             @if ($proforma->isPriceExpired())
                                 <x-badge color="red" dot>{{ __('proformas.details.price_expired') }}</x-badge>
                             @endif
                         </div>
                     </td>
-                    <td class="td">
+                    <td class="td whitespace-normal">
                         <x-badge :color="$color" dot>{{ __('proformas.status.'.$proforma->status) }}</x-badge>
                     </td>
-                    <td class="td whitespace-nowrap text-xs text-gray-600">{{ jdatetime($proforma->registered_at) }}</td>
-                    <td class="td whitespace-nowrap text-xs {{ $proforma->isOverdue() ? 'font-semibold text-red-600' : ($proforma->isDueAtSoon() ? 'font-semibold text-amber-600' : 'text-gray-600') }}">
+                    <td class="td whitespace-normal text-xs text-gray-600">{{ jdatetime($proforma->registered_at) }}</td>
+                    <td class="td whitespace-normal text-xs {{ $proforma->isOverdue() ? 'font-semibold text-red-600' : ($proforma->isDueAtSoon() ? 'font-semibold text-amber-600' : 'text-gray-600') }}">
                         {{ $proforma->due_at ? jdatetime($proforma->due_at) : __('proformas.details.no_due') }}
                     </td>
-                    <td class="td whitespace-nowrap text-gray-700">
+                    <td class="td whitespace-normal text-gray-700">
                         @if ($amount === null)
                             —
                         @else
                             {{ fa_num($amount, $unit === 'toman' ? 1 : 0) }}
                         @endif
                     </td>
-                    <td class="td text-end">
+                    <td class="td whitespace-normal text-end">
                         <x-button :href="route('proformas.show', $proforma)" data-proforma-open="{{ $proforma->id }}" size="sm" variant="ghost">{{ __('proformas.actions.view') }}</x-button>
                     </td>
                 </tr>

@@ -163,6 +163,13 @@
                 <x-card :title="__('proformas.title')">
                     <dl class="space-y-3 text-sm">
                         <div><dt class="text-xs text-gray-400">{{ __('proformas.columns.due_at') }}</dt><dd class="mt-1 text-gray-800">{{ $proforma->due_at ? jdatetime($proforma->due_at) : __('proformas.details.no_due') }}</dd></div>
+                        <div><dt class="text-xs text-gray-400">{{ __('proformas.delivery.preference') }}</dt><dd class="mt-1 text-gray-800">{{ __('proformas.delivery.preferences.'.$proforma->delivery_preference) }}</dd></div>
+                        @if ($proforma->delivery_preference_at)
+                            <div><dt class="text-xs text-gray-400">{{ __('proformas.delivery.selected_at') }}</dt><dd class="mt-1 text-gray-800">{{ jdatetime($proforma->delivery_preference_at) }}</dd></div>
+                        @endif
+                        @if ($proforma->delivery_preference === 'shipping' && $proforma->delivery_address)
+                            <div class="sm:col-span-2"><dt class="text-xs text-gray-400">{{ __('proformas.delivery.address') }}</dt><dd class="mt-1 whitespace-pre-wrap break-words text-gray-800">{{ $proforma->delivery_address }}</dd></div>
+                        @endif
                         <div><dt class="text-xs text-gray-400">تحویل به انبار</dt><dd class="mt-1 text-gray-800">{{ $proforma->warehouse_at ? jdatetime($proforma->warehouse_at) : '—' }}</dd></div>
                         <div><dt class="text-xs text-gray-400">زمان ارسال</dt><dd class="mt-1 text-gray-800">{{ $proforma->sent_at ? jdatetime($proforma->sent_at) : '—' }}</dd></div>
                         <div><dt class="text-xs text-gray-400">زمان لغو</dt><dd class="mt-1 text-gray-800">{{ $proforma->cancelled_at ? jdatetime($proforma->cancelled_at) : '—' }}</dd></div>

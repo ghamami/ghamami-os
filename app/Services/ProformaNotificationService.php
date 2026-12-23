@@ -6,14 +6,16 @@ use App\Jobs\SendProformaNotificationJob;
 use App\Models\MessageTemplate;
 use App\Models\Proforma;
 use App\Models\ProformaNotification;
-use App\Services\Messaging\MelipayamakSmsChannel;
 use App\Services\Messaging\ChannelResult;
+use App\Services\Messaging\MelipayamakSmsChannel;
 use App\Services\PhoneNormalizer;
 use Illuminate\Support\Facades\DB;
 
 final class ProformaNotificationService
 {
     private const MAX_ATTEMPTS = 3;
+
+    private const REGISTERED_PATTERN_BODY_ID = '621895';
 
     public function queue(Proforma $proforma, string $type): ?ProformaNotification
     {
@@ -86,20 +88,13 @@ final class ProformaNotificationService
             return null;
         }
 
-        $link = null;
-        if (in_array($notification->type, ['proforma_registered', 'proforma_reminder'], true)) {
-            $link = app(ProformaDeliveryTokenService::class)->issue($proforma)['url'];
-        }
-
         $values = [
             '{number}' => $proforma->number,
+            '{c}' => 'c',
             '{status}' => $this->statusLabel($proforma),
-            '{link}' => $link ?? '',
             '{name}' => $proforma->customer_name ?: 'مشتری',
             '{first_name}' => $proforma->customer?->first_name ?: 'مشتری',
         ];
-        $body = strtr($template->body, $values);
-        $body = trim(preg_replace('/[ \t]+/', ' ', $body) ?? $body);
 
         $recipients = $this->recipients($proforma);
         if ($recipients === []) {
@@ -110,10 +105,53 @@ final class ProformaNotificationService
 
         /** @var MelipayamakSmsChannel $channel */
         $channel = app(MelipayamakSmsChannel::class);
-        $patternId = trim((string) $template->provider_pattern_id);
+        $configuredPatternId = trim((string) config('messaging.sms.pattern_body_ids.proforma_registered'));
+        if ($notification->type === 'proforma_registered'
+            && $configuredPatternId !== self::REGISTERED_PATTERN_BODY_ID) {
+            $this->finish(
+                $notification,
+                ProformaNotification::STATUS_FAILED,
+                'pattern_id_mismatch',
+                'شناسهٔ الگوی ثبت پیش‌فاکتور با الگوی تأییدشده مطابقت ندارد.',
+            );
+
+            return null;
+        }
+        $patternId = $notification->type === 'proforma_registered'
+            ? self::REGISTERED_PATTERN_BODY_ID
+            : trim((string) $template->provider_pattern_id);
         $patternArgs = [];
         if ($patternId !== '') {
-            foreach (array_filter(array_map('trim', explode(',', (string) $template->provider_pattern_args))) as $argument) {
+            $argumentNames = $notification->type === 'proforma_registered'
+                ? ['number', 'token', 'c']
+                : array_values(array_filter(array_map('trim', explode(',', (string) $template->provider_pattern_args))));
+            if (in_array('link', $argumentNames, true)) {
+                $this->finish(
+                    $notification,
+                    ProformaNotification::STATUS_FAILED,
+                    'pattern_link_not_allowed',
+                    'ارسال لینک به‌عنوان متغیر الگوی پیامک مجاز نیست.',
+                );
+
+                return null;
+            }
+
+            if ($notification->type === 'proforma_registered') {
+                $token = app(ProformaDeliveryTokenService::class)->tokenForActive($proforma);
+                if ($token === null) {
+                    $this->finish(
+                        $notification,
+                        ProformaNotification::STATUS_FAILED,
+                        'delivery_token_unavailable',
+                        'توکن فعال و قابل استفاده برای لینک تحویل پیدا نشد.',
+                    );
+
+                    return null;
+                }
+                $values['{token}'] = $token;
+            }
+
+            foreach ($argumentNames as $argument) {
                 $placeholder = '{'.$argument.'}';
                 if (! array_key_exists($placeholder, $values)) {
                     $this->finish(
@@ -127,6 +165,26 @@ final class ProformaNotificationService
                 $patternArgs[] = $values[$placeholder];
             }
         }
+        if ($notification->type === 'proforma_registered' && $patternId === '') {
+            $this->finish(
+                $notification,
+                ProformaNotification::STATUS_FAILED,
+                'pattern_id_missing',
+                'شناسهٔ الگوی ثبت پیش‌فاکتور در تنظیمات یا قالب پیامک موجود نیست.',
+            );
+
+            return null;
+        }
+
+        $link = null;
+        if ($patternId === ''
+            && in_array($notification->type, ['proforma_registered', 'proforma_reminder'], true)
+            && str_contains($template->body, '{link}')) {
+            $link = app(ProformaDeliveryTokenService::class)->urlForActive($proforma);
+        }
+        $values['{link}'] = $link ?? '';
+        $body = strtr($template->body, $values);
+        $body = trim(preg_replace('/[ \t]+/', ' ', $body) ?? $body);
 
         $results = [];
         foreach ($recipients as $phone) {
@@ -207,9 +265,19 @@ final class ProformaNotificationService
 
     public function requestManualRetry(int $notificationId): bool
     {
-        $notification = DB::transaction(function () use ($notificationId) {
+        return $this->requestRetry($notificationId, ProformaNotification::STATUS_UNCERTAIN);
+    }
+
+    public function requestFailedRetry(int $notificationId): bool
+    {
+        return $this->requestRetry($notificationId, ProformaNotification::STATUS_FAILED);
+    }
+
+    private function requestRetry(int $notificationId, string $expectedStatus): bool
+    {
+        $notification = DB::transaction(function () use ($notificationId, $expectedStatus) {
             $row = ProformaNotification::query()->lockForUpdate()->find($notificationId);
-            if (! $row || $row->status !== ProformaNotification::STATUS_UNCERTAIN) {
+            if (! $row || $row->status !== $expectedStatus) {
                 return null;
             }
 
@@ -224,7 +292,7 @@ final class ProformaNotificationService
                 'proforma_notification_manual_retry_requested',
                 'proforma',
                 (int) $row->proforma_id,
-                before: ['status' => ProformaNotification::STATUS_UNCERTAIN],
+                before: ['status' => $expectedStatus],
                 after: ['type' => $row->type, 'status' => ProformaNotification::STATUS_PENDING],
             );
 

@@ -14,9 +14,11 @@ return [
 
     'sms' => [
         'base_url' => env('SMS_BASE_URL', 'https://rest.payamak-panel.com/api/SendSMS'),
-        'pattern_url' => env('SMS_PATTERN_URL', 'https://console.melipayamak.com/api/send/shared'),
-        // در صورت عدم تعریف SMS_API_KEY، کلید موجود SMS_PASSWORD استفاده می‌شود.
-        'pattern_key' => env('SMS_API_KEY', env('SMS_PASSWORD')),
+        'pattern_url' => trim((string) env('SMS_PATTERN_URL', ''))
+            ?: 'https://rest.payamak-panel.com/api/SendSMS/BaseServiceNumber',
+        'pattern_body_ids' => [
+            'proforma_registered' => env('SMS_PATTERN_PROFORMA_REGISTERED_BODY_ID', '621895'),
+        ],
         // نام کاربری پنل ملی‌پیامک
         'username' => env('SMS_USERNAME'),
         // بهتر است «کلید API» پنل باشد نه رمز عبور (پنل ممکن است رمز را رد کند)

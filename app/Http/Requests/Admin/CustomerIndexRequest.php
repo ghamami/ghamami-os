@@ -19,7 +19,7 @@ class CustomerIndexRequest extends FormRequest
             'q' => ['nullable', 'string', 'max:100'],
             'status' => ['nullable', 'string', 'max:10'],   // شناسه یا none
             'grade' => ['nullable', 'string', 'max:10'],    // شناسه یا none
-            'source' => ['nullable', 'in:crm,import,manual'],
+            'source' => ['nullable', 'in:crm,import,manual,sekan'],
             'assignment' => ['nullable', 'in:all,unassigned,assigned'],
             'missing' => ['nullable', 'boolean'],
         ];

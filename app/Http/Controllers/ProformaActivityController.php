@@ -41,7 +41,7 @@ class ProformaActivityController extends Controller
             ])
             ->where('subject_type', 'proforma')
             ->whereIn('action', array_keys(ProformaActivityRegistry::events()))
-            ->where('created_at', '>=', $from->copy()->utc())
+            ->where('created_at', '>=', $from->copy())
             ->when(trim((string) ($filters['q'] ?? '')) !== '', fn (Builder $q) => $this->applySearch($q, (string) $filters['q']))
             ->when(! empty($filters['event']), fn (Builder $q) => $q->where('action', $filters['event']))
             ->when(! empty($filters['actor']), fn (Builder $q) => $q->where('user_id', $filters['actor']))
@@ -74,7 +74,7 @@ class ProformaActivityController extends Controller
                 'today_count' => ActivityLog::query()
                     ->where('subject_type', 'proforma')
                     ->whereIn('action', array_keys(ProformaActivityRegistry::events()))
-                    ->where('created_at', '>=', $nowTehran->copy()->startOfDay()->utc())
+                    ->where('created_at', '>=', $nowTehran->copy()->startOfDay())
                     ->count(),
             ]);
         }

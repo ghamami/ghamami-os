@@ -60,7 +60,7 @@
                     <label class="label" for="f-source">{{ __('crm.customers.filters.source') }}</label>
                     <select id="f-source" name="source" class="input" onchange="this.form.submit()">
                         <option value="">{{ __('crm.customers.filters.all') }}</option>
-                        @foreach (['crm', 'import', 'manual'] as $source)
+                        @foreach (['crm', 'import', 'manual', 'sekan'] as $source)
                             <option value="{{ $source }}" @selected($filters['source'] === $source)>{{ __('crm.customers.sources.'.$source) }}</option>
                         @endforeach
                     </select>
@@ -142,18 +142,33 @@
                                 {{ $customer->assignee?->name ?? __('crm.customers.unassigned_label') }}
                             </td>
                             <td class="td">
-                                <x-badge :color="$customer->source === 'crm' ? 'sky' : ($customer->source === 'import' ? 'violet' : 'gray')">
+                                <x-badge :color="match ($customer->source) {
+                                    'crm' => 'sky',
+                                    'import' => 'violet',
+                                    'sekan' => 'amber',
+                                    default => 'gray',
+                                }">
                                     {{ __('crm.customers.sources.'.$customer->source) }}
                                 </x-badge>
                             </td>
                             <td class="td">
-                                @if ($customer->missing_from_source)
-                                    <x-badge color="red" dot>{{ __('crm.customers.missing_badge') }}</x-badge>
-                                @elseif ($customer->external_id)
-                                    <x-badge color="green" dot>{{ __('crm.customers.synced_badge') }}</x-badge>
-                                @else
-                                    <span class="text-gray-300">—</span>
-                                @endif
+                                <div class="flex flex-wrap gap-1">
+                                    @if ($customer->external_id)
+                                        <x-badge color="green" dot>CRM</x-badge>
+                                    @endif
+
+                                    @if ($customer->sekan_bid)
+                                        <x-badge color="amber" dot>سکان</x-badge>
+                                    @endif
+
+                                    @if ($customer->missing_from_source)
+                                        <x-badge color="red" dot>{{ __('crm.customers.missing_badge') }}</x-badge>
+                                    @endif
+
+                                    @if (! $customer->external_id && ! $customer->sekan_bid && ! $customer->missing_from_source)
+                                        <span class="text-gray-300">—</span>
+                                    @endif
+                                </div>
                             </td>
                         </tr>
                     @endforeach

@@ -20,9 +20,11 @@ class Customer extends Model
 
     public const SOURCE_MANUAL = 'manual';
 
+    public const SOURCE_SEKAN = 'sekan';
+
     protected $fillable = [
         // سینک‌شده
-        'external_id', 'first_name', 'last_name', 'phone', 'accounting_ref', 'grade_id',
+        'external_id', 'sekan_bid', 'first_name', 'last_name', 'phone', 'accounting_ref', 'grade_id',
         // محلی
         'source', 'status_id', 'assigned_to', 'claimed_at', 'wants_visit', 'wants_link',
         'do_not_contact', 'next_followup_at', 'last_contacted_at', 'locked_by', 'locked_at',
@@ -34,6 +36,7 @@ class Customer extends Model
     {
         return [
             'external_id' => 'integer',
+            'sekan_bid' => 'integer',
             'grade_id' => 'integer',
             'status_id' => 'integer',
             'assigned_to' => 'integer',
@@ -68,6 +71,11 @@ class Customer extends Model
     public function proformas(): HasMany
     {
         return $this->hasMany(Proforma::class);
+    }
+
+    public function scopeBySekanBid(Builder $query, int|string $sekanBid): Builder
+    {
+        return $query->where('sekan_bid', $sekanBid);
     }
 
     public function callLogs(): HasMany
