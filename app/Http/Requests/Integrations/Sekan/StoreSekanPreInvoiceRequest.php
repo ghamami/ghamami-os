@@ -16,6 +16,36 @@ class StoreSekanPreInvoiceRequest extends FormRequest
     {
         return [
             'fiscal_year' => ['required', 'integer', 'min:1300', 'max:65535'],
+            'seen_at' => [
+                'sometimes',
+                'required',
+                'string',
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    if (
+                        ! is_string($value)
+                        || preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/D', $value) !== 1
+                    ) {
+                        $fail('زمان seen_at باید ISO-8601 UTC با فرمت toISOString باشد.');
+                        return;
+                    }
+
+                    $parsed = \DateTimeImmutable::createFromFormat(
+                        '!Y-m-d\TH:i:s.v\Z',
+                        $value,
+                        new \DateTimeZone('UTC'),
+                    );
+
+                    $errors = \DateTimeImmutable::getLastErrors();
+
+                    if (
+                        $parsed === false
+                        || ($errors !== false && ($errors['warning_count'] > 0 || $errors['error_count'] > 0))
+                        || $parsed->format('Y-m-d\TH:i:s.v\Z') !== $value
+                    ) {
+                        $fail('زمان seen_at معتبر نیست.');
+                    }
+                },
+            ],
             'PreFactor' => ['required', 'array:IdPre,ShFactor,Bid,jameKol,DatePre,NameKharidar,Tozihat'],
             'PreFactor.IdPre' => ['required', 'string', 'max:20', 'regex:/^-?[0-9]+$/D'],
             'PreFactor.ShFactor' => [

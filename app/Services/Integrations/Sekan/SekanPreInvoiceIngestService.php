@@ -156,7 +156,9 @@ class SekanPreInvoiceIngestService
     private function proformaAttributes(array $data, string $externalId): array
     {
         $header = $data['PreFactor'];
-        $date = Carbon::createFromFormat('!Y-m-d', $header['DatePre'], config('app.timezone'));
+        $registeredAt = isset($data['seen_at'])
+            ? Carbon::parse($data['seen_at'], 'UTC')->setTimezone(config('app.timezone'))
+            : Carbon::createFromFormat('!Y-m-d', $header['DatePre'], config('app.timezone'));
 
         return [
             'fiscal_year' => (int) $data['fiscal_year'],
@@ -166,7 +168,7 @@ class SekanPreInvoiceIngestService
             'total_before_discount' => isset($header['jameKol'])
                 ? $this->canonicalIntegerDecimal($header['jameKol'])
                 : null,
-            'registered_at' => $date,
+            'registered_at' => $registeredAt,
             'note' => $header['Tozihat'] ?? null,
             'source' => Proforma::SOURCE_SEKAN,
         ];

@@ -76,6 +76,75 @@ class SekanPreInvoiceApiTest extends TestCase
         Queue::assertNothingPushed();
     }
 
+    public function test_seen_at_is_used_as_registered_at_for_sekan_preinvoice(): void
+    {
+        $this->customer();
+
+        $payload = $this->payload();
+        $payload['seen_at'] = '2026-05-08T08:30:45.123Z';
+
+        $this->postJson(self::ENDPOINT, $payload, ['Authorization' => 'Bearer '.self::TOKEN])
+            ->assertCreated();
+
+        $proforma = Proforma::query()
+            ->where('external_id', 'sekan-1405-98421')
+            ->firstOrFail();
+
+        $this->assertSame(
+            '2026-05-08 08:30:45',
+            $proforma->registered_at->copy()->utc()->format('Y-m-d H:i:s'),
+        );
+    }
+
+    public function test_seen_at_is_preserved_on_retry_and_changed_timestamp_returns_conflict(): void
+    {
+        $this->customer();
+
+        $payload = $this->payload();
+        $payload['seen_at'] = '2026-05-08T08:30:45.123Z';
+
+        $this->postJson(self::ENDPOINT, $payload, ['Authorization' => 'Bearer '.self::TOKEN])
+            ->assertCreated();
+
+        $originalRegisteredAt = DB::table('proformas')
+            ->where('external_id', 'sekan-1405-98421')
+            ->value('registered_at');
+
+        $this->postJson(self::ENDPOINT, $payload, ['Authorization' => 'Bearer '.self::TOKEN])
+            ->assertOk()
+            ->assertJsonPath('data.duplicate', true);
+
+        $changed = $payload;
+        $changed['seen_at'] = '2026-05-08T08:31:45.123Z';
+
+        $this->postJson(self::ENDPOINT, $changed, ['Authorization' => 'Bearer '.self::TOKEN])
+            ->assertStatus(409);
+
+        $this->assertSame(
+            $originalRegisteredAt,
+            DB::table('proformas')
+                ->where('external_id', 'sekan-1405-98421')
+                ->value('registered_at'),
+        );
+    }
+
+    public function test_invalid_seen_at_is_rejected_before_writes(): void
+    {
+        $this->customer();
+
+        $payload = $this->payload();
+        $payload['seen_at'] = '2026-02-31T08:30:45.000Z';
+
+        $response = $this->postJson(
+            self::ENDPOINT,
+            $payload,
+            ['Authorization' => 'Bearer '.self::TOKEN],
+        )->assertUnprocessable();
+
+        $this->assertArrayHasKey('seen_at', $response->json('data.errors'));
+        $this->assertDatabaseCount('proformas', 0);
+        $this->assertDatabaseCount('proforma_items', 0);
+    }
     public function test_endpoint_requires_the_sekan_bearer_token(): void
     {
         $this->postJson(self::ENDPOINT, $this->payload())
